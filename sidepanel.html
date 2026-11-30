@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gemini Voice Dictation</title>
+    <link rel="stylesheet" href="/src/ui/styles.css" />
+  </head>
+  <body style="padding: 16px; min-height: 100vh; display: flex; flex-direction: column;">
+    <main style="display: flex; flex-direction: column; gap: 14px; flex: 1;">
+      <header class="popup-header">
+        <div class="brand">
+          <img src="/icons/icon-48.png" alt="Gemini Voice Dictation" />
+          <div>
+            <div class="brand-title">Gemini Dictation</div>
+            <div class="brand-sub">New Tab &amp; Scratchpad Panel</div>
+          </div>
+        </div>
+        <span id="spStatusBadge" class="badge">Ready</span>
+      </header>
+
+      <div id="spBanner" class="banner hidden"></div>
+
+      <div class="row">
+        <button id="spToggleBtn" type="button" class="btn btn-primary" style="flex: 1;">
+          Start Dictation
+        </button>
+        <button id="spPauseBtn" type="button" class="btn btn-secondary hidden">
+          Pause
+        </button>
+      </div>
+
+      <div class="meter-track" aria-label="Microphone level">
+        <div id="spMeterFill" class="meter-fill"></div>
+      </div>
+
+      <div class="segmented" role="group" aria-label="Transcription Mode">
+        <button id="spModeSmart" type="button" class="active">Smart</button>
+        <button id="spModeVerbatim" type="button">Verbatim</button>
+      </div>
+
+      <div class="field" style="flex: 1; display: flex; flex-direction: column;">
+        <label class="field-label" for="dictationBox">
+          <span>Dictated Text / Search Query</span>
+          <span class="field-hint">Enter = Search Google</span>
+        </label>
+        <textarea
+          id="dictationBox"
+          class="textarea"
+          style="flex: 1; min-height: 180px; font-family: inherit; font-size: 14.5px; line-height: 1.5;"
+          placeholder="Speak to dictate here – press Enter or click Search Google to search in the current tab, or Copy to paste anywhere."
+        ></textarea>
+      </div>
+
+      <div class="row">
+        <button id="searchGoogleBtn" type="button" class="btn btn-primary" style="flex: 1;">
+          Search Google
+        </button>
+        <button id="copyTextBtn" type="button" class="btn btn-secondary">Copy</button>
+        <button id="clearTextBtn" type="button" class="btn btn-secondary">Clear</button>
+      </div>
+
+      <p class="field-hint" style="margin: 0;">
+        Chrome blocks extensions from injecting directly into <code>chrome://newtab</code>. This panel streams your speech live and sends searches directly into your active tab. On <code>google.com</code> and normal web pages, dictation types directly into the page.
+      </p>
+    </main>
+
+    <script type="module" src="/src/ui/sidepanel.ts"></script>
+  </body>
+</html>

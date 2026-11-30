@@ -29,6 +29,7 @@ async function runBuild() {
           options: resolve(rootDir, 'options.html'),
           offscreen: resolve(rootDir, 'offscreen.html'),
           permissions: resolve(rootDir, 'permissions.html'),
+          sidepanel: resolve(rootDir, 'sidepanel.html'),
         },
       },
     },

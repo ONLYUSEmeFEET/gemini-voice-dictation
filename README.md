@@ -7,8 +7,9 @@ Real-time streaming voice dictation across any text box and web document in Goog
 - **Real-time streaming dictation**: Live interim words and finalized punctuation powered by `gemini-3.5-transcribe-live`.
 - **Smart & Verbatim modes**: `SMART` mode removes filler words, resolves inline self-corrections, and formats text naturally; switch to `VERBATIM` anytime (with optional spoken `"new line"` / `"new paragraph"` formatting).
 - **Broad editor compatibility**:
-  - Inline live insertion inside `<input>`, `<textarea>` (React/Vue/Angular compatible), open Shadow DOM inputs, and standard `contenteditable` editors (Gmail, Notion, Slack, ProseMirror, TipTap, etc.).
+  - Inline live insertion inside `<input>`, `<textarea>` (React/Vue/Angular compatible), open Shadow DOM inputs, `google.com` search bars (with automatic focus recovery and search-bar auto-targeting), and standard `contenteditable` editors (Gmail, Notion, Slack, ProseMirror, TipTap, etc.).
   - Automatic fallback to the **Floating Preview HUD** for Google Docs (committing finalized text through `.docs-texteventtarget-iframe`), Monaco/CodeMirror/Office Online, and locked canvases/PDF viewers (with one-click Copy).
+  - **Chrome Side Panel fallback for New Tab & restricted pages**: Pressing `Alt+Shift+D` or clicking Start on `chrome://newtab` (or other `chrome://` / Web Store pages) automatically opens the extension Side Panel where speech streams live, with `Enter` or one-click **Search Google** directly in the active tab.
 - **Continuous cross-tab sessions**: Audio capture (`AudioWorklet` -> 16 kHz PCM + client-side Hybrid VAD) and the Gemini Live WebSocket run in an isolated Manifest V3 Offscreen Document. Dictation continues across natural pauses and follows focus across text boxes and tabs.
 - **Standalone BYOK privacy**: Your Gemini API key is stored locally in `chrome.storage.local` and used only inside the extension's offscreen document – never exposed to web pages.
 - **Language & Custom Vocabulary**: Auto-detects 70+ languages by default, supports BCP-47 language hints, and biases up to 1,000 custom names/acronyms via `customVocabulary`.

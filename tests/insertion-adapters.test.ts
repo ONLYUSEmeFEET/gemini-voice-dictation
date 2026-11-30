@@ -102,6 +102,33 @@ describe('TargetDetector', () => {
     expect(detected.kind).toBe('input-textarea');
     expect(detected.element).toBe(shadowTextarea);
   });
+
+  it('restores last-focused editable element when page loses focus (e.g. popup click)', () => {
+    const input = document.createElement('input');
+    input.type = 'text';
+    document.body.appendChild(input);
+    // Simulate blurred page (document.activeElement === document.body) with saved fallback
+    input.blur();
+
+    const detected = detectActiveTarget(document, window.location, input);
+    expect(detected.kind).toBe('input-textarea');
+    expect(detected.element).toBe(input);
+  });
+
+  it('auto-targets Google Search textarea[name="q"] on google.com even when unfocused', () => {
+    const searchBox = document.createElement('textarea');
+    searchBox.name = 'q';
+    document.body.appendChild(searchBox);
+
+    const fakeGoogleLoc = {
+      hostname: 'www.google.com',
+      pathname: '/',
+    } as Location;
+
+    const detected = detectActiveTarget(document, fakeGoogleLoc, null);
+    expect(detected.kind).toBe('input-textarea');
+    expect(detected.element).toBe(searchBox);
+  });
 });
 
 describe('GoogleDocsAdapter', () => {

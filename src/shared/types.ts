@@ -152,7 +152,7 @@ export type ContentToSwMessage =
   | { type: 'OPEN_OPTIONS'; query?: string };
 
 // ---------------------------------------------------------------------------
-// Popup / Options / Permissions UI <-> Service Worker Messages
+// Popup / Options / Permissions / Side Panel UI <-> Service Worker Messages
 // ---------------------------------------------------------------------------
 
 export type UiToSwMessage =
@@ -162,4 +162,14 @@ export type UiToSwMessage =
   | { type: 'STOP_DICTATION' }
   | { type: 'SET_MODE'; mode: TranscriptionMode }
   | { type: 'SET_LANGUAGE'; languageCode: string }
-  | { type: 'MIC_PERMISSION_GRANTED'; autoStart?: boolean };
+  | { type: 'MIC_PERMISSION_GRANTED'; autoStart?: boolean }
+  | { type: 'SEARCH_GOOGLE_IN_ACTIVE_TAB'; query: string }
+  | { type: 'SIDEPANEL_FOCUS'; focused: boolean }
+  | { type: 'SIDEPANEL_CLEAR_SESSION' };
+
+export type SwToUiBroadcastMessage =
+  | { type: 'SESSION_STATE_BROADCAST'; snapshot: SessionSnapshot; isRestrictedTab: boolean }
+  | { type: 'SIDEPANEL_TRANSCRIPT_INTERIM'; text: string; sessionId: number }
+  | { type: 'SIDEPANEL_TRANSCRIPT_FINAL'; text: string; mode: TranscriptionMode; sessionId: number }
+  | { type: 'SIDEPANEL_AUDIO_LEVEL'; rms: number }
+  | { type: 'SIDEPANEL_SESSION_ROTATED'; sessionId: number };

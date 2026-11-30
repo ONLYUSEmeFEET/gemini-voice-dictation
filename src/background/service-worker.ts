@@ -10,6 +10,7 @@ import {
   SessionStatus,
   SwToContentMessage,
   SwToOffscreenMessage,
+  SwToUiBroadcastMessage,
   TargetKind,
   UiToSwMessage,
 } from '../shared/types';
@@ -27,6 +28,8 @@ let pendingOffscreenWaiters: Array<() => void> = [];
 let creatingOffscreen: Promise<void> | null = null;
 
 let activeTabId: number | null = null;
+let activeTabIsRestricted = false;
+let sidePanelFocused = false;
 let activeFrameId = 0;
 let activeTargetKey: string | null = null;
 let activeTargetKind: TargetKind = 'none';
@@ -79,7 +82,32 @@ function updateBadge(): void {
 
 function isInjectableUrl(url: string | undefined): boolean {
   if (!url) return false;
+  if (
+    url.startsWith('https://chrome.google.com/webstore') ||
+    url.startsWith('https://chromewebstore.google.com')
+  ) {
+    return false;
+  }
   return url.startsWith('http://') || url.startsWith('https://') || url.startsWith('file://');
+}
+
+async function refreshTabRestrictedStatus(tabId: number): Promise<boolean> {
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    const restricted = !isInjectableUrl(tab.url);
+    if (tabId === activeTabId) {
+      activeTabIsRestricted = restricted;
+    }
+    return restricted;
+  } catch {
+    return true;
+  }
+}
+
+function sendBroadcastToUi(msg: SwToUiBroadcastMessage): void {
+  void chrome.runtime.sendMessage(msg).catch(() => {
+    // No popup or side panel open
+  });
 }
 
 async function ensureContentScriptInjected(tabId: number): Promise<void> {
@@ -147,14 +175,11 @@ async function broadcastStateToTab(tabId: number, overrideSnapshot?: SessionSnap
 }
 
 function broadcastStateToExtensionViews(): void {
-  void chrome.runtime
-    .sendMessage({
-      type: 'SESSION_STATE_BROADCAST',
-      snapshot: getSnapshot(),
-    })
-    .catch(() => {
-      // No popup/options page open
-    });
+  sendBroadcastToUi({
+    type: 'SESSION_STATE_BROADCAST',
+    snapshot: getSnapshot(),
+    isRestrictedTab: activeTabIsRestricted,
+  });
 }
 
 async function syncAllState(): Promise<void> {
@@ -256,12 +281,13 @@ async function startDictation(explicitTabId?: number): Promise<void> {
 
   const tabId = explicitTabId ?? (await resolveCurrentActiveTab());
   activeTabId = tabId;
+  activeTabIsRestricted = tabId !== null ? await refreshTabRestrictedStatus(tabId) : true;
   activeFrameId = 0;
   activeTargetKey = null;
   activeTargetKind = 'none';
   hasTranscriptInCurrentSession = false;
 
-  if (tabId !== null) {
+  if (tabId !== null && !activeTabIsRestricted) {
     await ensureContentScriptInjected(tabId);
     await sendToTabFrame(tabId, 0, { type: 'QUERY_ACTIVE_TARGET' });
   }
@@ -318,21 +344,45 @@ async function rotateSmartSessionIfNeeded(reason: 'focus-change' | 'settings-cha
 
   hasTranscriptInCurrentSession = false;
   postToOffscreen({ type: 'ROTATE_SESSION', settings: currentSettings });
-  if (activeTabId !== null) {
+  const nextSid = currentSessionId + 1;
+  if (activeTabIsRestricted || sidePanelFocused) {
+    sendBroadcastToUi({ type: 'SIDEPANEL_SESSION_ROTATED', sessionId: nextSid });
+  }
+  if (activeTabId !== null && !activeTabIsRestricted) {
     await sendToTabFrame(activeTabId, activeFrameId, {
       type: 'SESSION_ROTATED',
-      sessionId: currentSessionId + 1,
+      sessionId: nextSid,
     });
     if (activeFrameId !== 0) {
       await sendToTabFrame(activeTabId, 0, {
         type: 'SESSION_ROTATED',
-        sessionId: currentSessionId + 1,
+        sessionId: nextSid,
       });
     }
   }
 }
 
 async function routeTranscriptToActiveTab(message: SwToContentMessage): Promise<void> {
+  // Route directly to the Chrome Side Panel when on chrome://newtab / restricted pages,
+  // or when the user is explicitly focused inside the Side Panel scratchpad.
+  if (activeTabIsRestricted || sidePanelFocused) {
+    if (message.type === 'TRANSCRIPT_INTERIM') {
+      sendBroadcastToUi({
+        type: 'SIDEPANEL_TRANSCRIPT_INTERIM',
+        text: message.text,
+        sessionId: message.sessionId,
+      });
+    } else if (message.type === 'TRANSCRIPT_FINAL') {
+      sendBroadcastToUi({
+        type: 'SIDEPANEL_TRANSCRIPT_FINAL',
+        text: message.text,
+        mode: message.mode,
+        sessionId: message.sessionId,
+      });
+    }
+    return;
+  }
+
   if (activeTabId === null) return;
 
   // Send to active target frame for text insertion
@@ -400,7 +450,10 @@ function handleOffscreenMessage(msg: OffscreenToSwMessage): void {
       return;
 
     case 'AUDIO_LEVEL':
-      if (activeTabId !== null) {
+      if (activeTabIsRestricted || sidePanelFocused) {
+        sendBroadcastToUi({ type: 'SIDEPANEL_AUDIO_LEVEL', rms: msg.rms });
+      }
+      if (activeTabId !== null && !activeTabIsRestricted) {
         void sendToTabFrame(activeTabId, 0, { type: 'AUDIO_LEVEL', rms: msg.rms });
       }
       return;
@@ -455,25 +508,39 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 
+function maybeOpenSidePanelForTab(tab: chrome.tabs.Tab | undefined): void {
+  if (!tab || isActiveStatus(status)) return;
+  if (!isInjectableUrl(tab.url) && tab.windowId !== undefined && chrome.sidePanel?.open) {
+    // Must be invoked synchronously inside the user-gesture callback before any await
+    void chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
+  }
+}
+
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId !== CONTEXT_MENU_ID) return;
+  maybeOpenSidePanelForTab(tab);
   void toggleDictation(tab?.id);
 });
 
-chrome.commands.onCommand.addListener((command) => {
+chrome.commands.onCommand.addListener((command, tab) => {
   if (command === 'toggle-dictation') {
-    void toggleDictation();
+    maybeOpenSidePanelForTab(tab);
+    void toggleDictation(tab?.id);
   }
 });
 
 chrome.tabs.onActivated.addListener(async ({ tabId }) => {
+  const restricted = await refreshTabRestrictedStatus(tabId);
+
   if (!isActiveStatus(status)) {
     activeTabId = tabId;
+    activeTabIsRestricted = restricted;
     return;
   }
 
   const prevTabId = activeTabId;
   activeTabId = tabId;
+  activeTabIsRestricted = restricted;
   activeFrameId = 0;
   activeTargetKey = null;
   activeTargetKind = 'none';
@@ -488,10 +555,23 @@ chrome.tabs.onActivated.addListener(async ({ tabId }) => {
     });
   }
 
-  await ensureContentScriptInjected(tabId);
+  if (!restricted) {
+    await ensureContentScriptInjected(tabId);
+  }
   await rotateSmartSessionIfNeeded('focus-change');
-  await broadcastStateToTab(tabId);
-  await sendToTabFrame(tabId, 0, { type: 'QUERY_ACTIVE_TARGET' });
+  broadcastStateToExtensionViews();
+  if (!restricted) {
+    await broadcastStateToTab(tabId);
+    await sendToTabFrame(tabId, 0, { type: 'QUERY_ACTIVE_TARGET' });
+  }
+});
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (tabId !== activeTabId || !changeInfo.url) return;
+  activeTabIsRestricted = !isInjectableUrl(tab.url);
+  if (isActiveStatus(status)) {
+    broadcastStateToExtensionViews();
+  }
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
@@ -579,6 +659,43 @@ chrome.runtime.onMessage.addListener((raw, sender, sendResponse) => {
     case 'MIC_PERMISSION_GRANTED':
       if (msg.autoStart) {
         void startDictation();
+      }
+      sendResponse({ ok: true });
+      return false;
+
+    case 'SEARCH_GOOGLE_IN_ACTIVE_TAB': {
+      const trimmed = msg.query.trim();
+      if (trimmed) {
+        const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`;
+        void (async () => {
+          const tabId = activeTabId ?? (await resolveCurrentActiveTab());
+          if (tabId !== null) {
+            await chrome.tabs.update(tabId, { url: searchUrl });
+          } else {
+            await chrome.tabs.create({ url: searchUrl });
+          }
+          if (isActiveStatus(status)) {
+            await stopDictation();
+          }
+        })();
+      }
+      sendResponse({ ok: true });
+      return false;
+    }
+
+    case 'SIDEPANEL_FOCUS': {
+      const changed = sidePanelFocused !== msg.focused;
+      sidePanelFocused = msg.focused;
+      if (changed && isActiveStatus(status)) {
+        void rotateSmartSessionIfNeeded('focus-change');
+      }
+      sendResponse({ ok: true });
+      return false;
+    }
+
+    case 'SIDEPANEL_CLEAR_SESSION':
+      if (isActiveStatus(status)) {
+        void rotateSmartSessionIfNeeded('settings-change');
       }
       sendResponse({ ok: true });
       return false;

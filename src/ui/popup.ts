@@ -19,7 +19,21 @@ const openOptionsBtn = document.getElementById('openOptionsBtn') as HTMLButtonEl
 const openShortcutsBtn = document.getElementById('openShortcutsBtn') as HTMLButtonElement;
 
 let currentSettings: ExtensionSettings | null = null;
+let currentStatus: SessionSnapshot['status'] = 'idle';
 let micPermissionState: PermissionState | 'unknown' = 'unknown';
+let activeTabWindowId: number | null = null;
+let activeTabIsRestricted = false;
+
+function isInjectableUrl(url: string | undefined): boolean {
+  if (!url) return false;
+  if (
+    url.startsWith('https://chrome.google.com/webstore') ||
+    url.startsWith('https://chromewebstore.google.com')
+  ) {
+    return false;
+  }
+  return url.startsWith('http://') || url.startsWith('https://') || url.startsWith('file://');
+}
 
 function sendMessage<T>(msg: UiToSwMessage): Promise<T> {
   return chrome.runtime.sendMessage(msg) as Promise<T>;
@@ -83,10 +97,23 @@ function renderSetupBanner(snapshot: SessionSnapshot): void {
     return;
   }
 
+  if (activeTabIsRestricted) {
+    setupBannerText.textContent = 'New Tab / Chrome page – dictation opens in the Side Panel.';
+    setupBannerBtn.textContent = 'Open Panel';
+    setupBannerBtn.onclick = () => {
+      if (activeTabWindowId !== null && chrome.sidePanel?.open) {
+        void chrome.sidePanel.open({ windowId: activeTabWindowId }).catch(() => {});
+        window.close();
+      }
+    };
+    return;
+  }
+
   setupBanner.classList.add('hidden');
 }
 
 function renderSnapshot(snapshot: SessionSnapshot): void {
+  currentStatus = snapshot.status;
   renderMode(snapshot.mode);
   renderSetupBanner(snapshot);
 
@@ -140,6 +167,15 @@ async function checkMicPermission(): Promise<void> {
 
 async function init(): Promise<void> {
   await checkMicPermission();
+  try {
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = tabs[0];
+    activeTabWindowId = tab?.windowId ?? null;
+    activeTabIsRestricted = !isInjectableUrl(tab?.url);
+  } catch {
+    activeTabIsRestricted = false;
+  }
+
   const res = await sendMessage<{ snapshot: SessionSnapshot; settings: ExtensionSettings }>({
     type: 'GET_SESSION_STATE',
   });
@@ -149,8 +185,16 @@ async function init(): Promise<void> {
 }
 
 toggleBtn.addEventListener('click', async () => {
+  const isIdle = currentStatus === 'idle' || currentStatus === 'error';
+  if (isIdle && activeTabIsRestricted && activeTabWindowId !== null && chrome.sidePanel?.open) {
+    // Call sidePanel.open synchronously inside click gesture before awaiting message
+    void chrome.sidePanel.open({ windowId: activeTabWindowId }).catch(() => {});
+  }
   const res = await sendMessage<{ snapshot: SessionSnapshot }>({ type: 'TOGGLE_DICTATION' });
   renderSnapshot(res.snapshot);
+  if (isIdle && activeTabIsRestricted) {
+    window.close();
+  }
 });
 
 modeSmartBtn.addEventListener('click', async () => {

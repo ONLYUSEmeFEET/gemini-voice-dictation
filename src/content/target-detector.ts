@@ -48,6 +48,38 @@ export function isGoogleDocsPage(loc: Location = window.location): boolean {
   );
 }
 
+export function isGoogleSearchPage(loc: Location = window.location): boolean {
+  return /^(?:www\.)?google\.[a-z.]+$/i.test(loc.hostname);
+}
+
+function isVisibleElement(el: Element): boolean {
+  if (!(el instanceof HTMLElement)) return true;
+  if (el.hidden) return false;
+  const style = window.getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden') return false;
+  return true;
+}
+
+/**
+ * Finds the primary search bar on Google Search pages when no input is currently focused.
+ */
+export function findGoogleSearchInput(
+  doc: Document = document,
+  loc: Location = window.location
+): HTMLInputElement | HTMLTextAreaElement | null {
+  if (!isGoogleSearchPage(loc)) return null;
+
+  const candidates = doc.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+    'textarea[name="q"], input[name="q"]'
+  );
+  for (const el of candidates) {
+    if (isTextInputElement(el) && isVisibleElement(el)) {
+      return el;
+    }
+  }
+  return null;
+}
+
 export function isTextInputElement(
   el: Element | null
 ): el is HTMLInputElement | HTMLTextAreaElement {
@@ -88,9 +120,13 @@ function shouldPreferFloatingPreviewForEditable(el: HTMLElement): boolean {
   return false;
 }
 
-export function detectActiveTarget(doc: Document = document): DetectedTarget {
+export function detectActiveTarget(
+  doc: Document = document,
+  loc: Location = window.location,
+  fallbackElement: Element | null = null
+): DetectedTarget {
   // Check Google Docs canvas editor first
-  if (isGoogleDocsPage()) {
+  if (isGoogleDocsPage(loc)) {
     const docsIframe = doc.querySelector<HTMLIFrameElement>('.docs-texteventtarget-iframe');
     if (docsIframe) {
       return {
@@ -119,6 +155,37 @@ export function detectActiveTarget(doc: Document = document): DetectedTarget {
       targetId: getOrCreateTargetId(active),
       kind: 'contenteditable',
       prefersFloatingPreview: shouldPreferFloatingPreviewForEditable(active),
+    };
+  }
+
+  // Restore last focused editable element (e.g. when toolbar popup blurred the page)
+  if (fallbackElement && fallbackElement.isConnected && isVisibleElement(fallbackElement)) {
+    if (isTextInputElement(fallbackElement)) {
+      return {
+        element: fallbackElement,
+        targetId: getOrCreateTargetId(fallbackElement),
+        kind: 'input-textarea',
+        prefersFloatingPreview: false,
+      };
+    }
+    if (isContentEditableElement(fallbackElement)) {
+      return {
+        element: fallbackElement,
+        targetId: getOrCreateTargetId(fallbackElement),
+        kind: 'contenteditable',
+        prefersFloatingPreview: shouldPreferFloatingPreviewForEditable(fallbackElement),
+      };
+    }
+  }
+
+  // On google.com, auto-target the main search box even if the user hasn't clicked it yet
+  const googleSearchBox = findGoogleSearchInput(doc, loc);
+  if (googleSearchBox) {
+    return {
+      element: googleSearchBox,
+      targetId: getOrCreateTargetId(googleSearchBox),
+      kind: 'input-textarea',
+      prefersFloatingPreview: false,
     };
   }
 

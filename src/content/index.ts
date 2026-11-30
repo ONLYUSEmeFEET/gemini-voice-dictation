@@ -15,6 +15,7 @@ import { DictationHud } from './hud';
 import {
   detectActiveTarget,
   DetectedTarget,
+  getDeepActiveElement,
   isContentEditableElement,
   isTextInputElement,
 } from './target-detector';
@@ -31,6 +32,7 @@ let pttPressed = false;
 
 let currentTargetId: string | null = null;
 let activeAdapter: EditorAdapter | null = null;
+let lastFocusedEditable: Element | null = null;
 
 function sendToSw(msg: ContentToSwMessage): void {
   try {
@@ -65,9 +67,17 @@ function buildAdapterForTarget(target: DetectedTarget): EditorAdapter {
   return new ClipboardFallbackAdapter();
 }
 
-function refreshActiveTarget(forceNotify = false): void {
-  const detected = detectActiveTarget(document);
+function refreshActiveTarget(forceNotify = false, restoreFocus = false): void {
+  const detected = detectActiveTarget(document, window.location, lastFocusedEditable);
   const changed = detected.targetId !== currentTargetId;
+
+  if (restoreFocus && detected.element instanceof HTMLElement && document.activeElement !== detected.element) {
+    try {
+      detected.element.focus({ preventScroll: true });
+    } catch {
+      detected.element.focus();
+    }
+  }
 
   if (changed || !activeAdapter) {
     currentTargetId = detected.targetId;
@@ -109,7 +119,7 @@ function handleSessionState(msg: Extract<SwToContentMessage, { type: 'SESSION_ST
   if (sessionActive && !wasActive) {
     activeAdapter = null;
     currentTargetId = null;
-    refreshActiveTarget(true);
+    refreshActiveTarget(true, true);
   } else if (!sessionActive) {
     activeAdapter?.resetSession();
     activeAdapter = null;
@@ -193,10 +203,15 @@ chrome.runtime.onMessage.addListener((raw, _sender, sendResponse) => {
   return false;
 });
 
-// Track focus transitions while dictation is active so follow-focus & SMART rotation work seamlessly
+// Continuously remember the last focused editable element (so toolbar popup blur never loses target),
+// and update live focus transitions while dictation is active for follow-focus & SMART rotation.
 document.addEventListener(
   'focusin',
   () => {
+    const active = getDeepActiveElement(document);
+    if (isTextInputElement(active) || isContentEditableElement(active)) {
+      lastFocusedEditable = active;
+    }
     if (!sessionActive) return;
     refreshActiveTarget(false);
   },
