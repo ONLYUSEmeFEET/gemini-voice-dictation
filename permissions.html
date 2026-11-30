@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gemini Voice Dictation – Microphone Setup</title>
+    <link rel="stylesheet" href="/src/ui/styles.css" />
+  </head>
+  <body class="options-page" style="display: flex; align-items: center; justify-content: center;">
+    <main class="card" style="max-width: 480px; width: 100%; display: flex; flex-direction: column; gap: 16px; text-align: center; padding: 28px;">
+      <img
+        src="/icons/icon-128.png"
+        alt="Gemini Voice Dictation"
+        style="width: 56px; height: 56px; border-radius: 14px; margin: 0 auto;"
+      />
+      <h1 style="margin: 0; font-size: 20px;">Allow One-Time Microphone Access</h1>
+      <p style="margin: 0; color: #94a3b8; font-size: 13.5px;">
+        Granting microphone permission once to Gemini Voice Dictation lets you dictate across any website or document without browser permission popups on every site.
+      </p>
+
+      <div id="permStatus" class="banner hidden" style="justify-content: center;"></div>
+
+      <button id="allowBtn" type="button" class="btn btn-primary" style="width: 100%; padding: 12px;">
+        Allow Microphone Access
+      </button>
+      <button id="openOptionsBtn" type="button" class="btn btn-ghost">
+        Open Settings
+      </button>
+    </main>
+
+    <script type="module" src="/src/ui/permissions.ts"></script>
+  </body>
+</html>

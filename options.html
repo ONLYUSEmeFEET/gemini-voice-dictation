@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gemini Voice Dictation – Settings</title>
+    <link rel="stylesheet" href="/src/ui/styles.css" />
+  </head>
+  <body class="options-page">
+    <main class="options-container">
+      <header class="options-header">
+        <div class="brand">
+          <img src="/icons/icon-128.png" alt="Gemini Voice Dictation" style="width: 38px; height: 38px; border-radius: 10px;" />
+          <div>
+            <div class="brand-title" style="font-size: 19px;">Gemini Voice Dictation</div>
+            <div class="brand-sub">Real-time speech-to-text powered by gemini-3.5-transcribe-live</div>
+          </div>
+        </div>
+        <button id="shortcutsBtn" type="button" class="btn btn-secondary">Keyboard Shortcuts</button>
+      </header>
+
+      <div id="setupCallout" class="banner hidden">
+        <span>Enter your Gemini API key below and click <strong>Test Connection</strong> to start dictating.</span>
+      </div>
+
+      <!-- 1. API Key -->
+      <section class="card">
+        <h2 class="section-title">Gemini API Key (BYOK)</h2>
+        <div class="field" style="gap: 10px;">
+          <label class="field-label" for="apiKeyInput">
+            <span>API Key</span>
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get a key in Google AI Studio</a>
+          </label>
+          <div class="row">
+            <input
+              id="apiKeyInput"
+              class="input"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="AIza..."
+            />
+            <button id="toggleKeyVisibility" type="button" class="btn btn-secondary">Show</button>
+            <button id="testKeyBtn" type="button" class="btn btn-primary">Test Connection</button>
+          </div>
+          <span class="field-hint">
+            Stored locally in Chrome extension storage and used only inside the extension's isolated offscreen document – never exposed to web pages.
+          </span>
+          <div id="testResultBanner" class="banner hidden"></div>
+        </div>
+      </section>
+
+      <!-- 2. Microphone & Audio -->
+      <section class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 14px;">
+          <h2 class="section-title" style="margin: 0;">Microphone &amp; Audio Input</h2>
+          <span id="micStatusBadge" class="badge">Checking...</span>
+        </div>
+
+        <div class="field" style="gap: 12px;">
+          <div class="row">
+            <select id="micSelect" class="select" aria-label="Microphone device"></select>
+            <button id="grantMicBtn" type="button" class="btn btn-secondary">Allow Mic</button>
+            <button id="testMicBtn" type="button" class="btn btn-secondary">Test Mic</button>
+          </div>
+          <div class="meter-track" aria-label="Microphone level">
+            <div id="micMeterFill" class="meter-fill"></div>
+          </div>
+          <span class="field-hint">
+            Grant microphone permission once here so dictation works on every website without per-site prompts.
+          </span>
+        </div>
+      </section>
+
+      <!-- 3. Transcription & Custom Vocabulary -->
+      <section class="card">
+        <h2 class="section-title">Transcription, Language &amp; Vocabulary</h2>
+        <div style="display: flex; flex-direction: column; gap: 16px;">
+          <div class="grid-2">
+            <div class="field">
+              <span class="field-label">Default Mode</span>
+              <div class="segmented">
+                <button id="optModeSmart" type="button" class="active">Smart</button>
+                <button id="optModeVerbatim" type="button">Verbatim</button>
+              </div>
+              <span class="field-hint">Smart cleans filler words, self-corrections, and formatting.</span>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="optLangSelect">Language Hint</label>
+              <select id="optLangSelect" class="select"></select>
+              <input
+                id="customLangInput"
+                class="input hidden"
+                type="text"
+                placeholder="BCP-47 code (e.g. en-CA, nl-BE)"
+              />
+              <span class="field-hint">Leave on Auto-detect for automatic multilingual recognition.</span>
+            </div>
+          </div>
+
+          <div class="switch-row">
+            <div>
+              <div class="field-label">Spoken formatting in Verbatim mode</div>
+              <div class="field-hint">Convert spoken "new line" and "new paragraph" into line breaks in Verbatim mode.</div>
+            </div>
+            <label class="switch">
+              <input id="spokenFmtToggle" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="vocabTextarea">
+              <span>Custom Vocabulary Biasing</span>
+              <span id="vocabCount" class="badge">0 / 1,000</span>
+            </label>
+            <textarea
+              id="vocabTextarea"
+              class="textarea"
+              placeholder="Enter names, acronyms, or domain terms (one per line or comma-separated)&#10;e.g.&#10;Antigravity&#10;Kubernetes&#10;BigQuery"
+            ></textarea>
+            <span class="field-hint">
+              Passed natively via Gemini Live Transcribe <code>customVocabulary</code> (best accuracy with up to 100–1,000 domain terms).
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Behavior & Hotkeys -->
+      <section class="card">
+        <h2 class="section-title">Insertion Behavior &amp; Hotkeys</h2>
+        <div style="display: flex; flex-direction: column; gap: 16px;">
+          <div class="switch-row">
+            <div>
+              <div class="field-label">Inline live insertion everywhere possible</div>
+              <div class="field-hint">
+                Write and revise interim words directly inside standard inputs &amp; rich editors, falling back automatically to the Floating Preview HUD on Google Docs and canvas editors.
+              </div>
+            </div>
+            <label class="switch">
+              <input id="inlineToggle" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label class="field-label" for="vadSelect">Pause Finalization (Hybrid VAD)</label>
+              <select id="vadSelect" class="select">
+                <option value="550">Fast (550 ms pause)</option>
+                <option value="800">Balanced (800 ms pause)</option>
+                <option value="1300">Relaxed (1,300 ms pause)</option>
+              </select>
+              <span class="field-hint">How quickly pauses finalize text into your editor.</span>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="idleSelect">Idle Auto-Stop Timeout</label>
+              <select id="idleSelect" class="select">
+                <option value="30">30 seconds of silence</option>
+                <option value="60">60 seconds of silence (Recommended)</option>
+                <option value="120">2 minutes of silence</option>
+                <option value="300">5 minutes of silence</option>
+                <option value="0">Never auto-stop</option>
+              </select>
+              <span class="field-hint">Stops the live stream automatically when silent to save API usage.</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="pttInput">Optional Push-to-Talk Key (Hold to Dictate)</label>
+            <div class="row">
+              <input
+                id="pttInput"
+                class="input"
+                type="text"
+                readonly
+                placeholder="Disabled – click here and press a key (e.g. Right Alt or F9)"
+              />
+              <button id="clearPttBtn" type="button" class="btn btn-secondary">Clear</button>
+            </div>
+            <span class="field-hint">
+              Works alongside your global toggle shortcut (default <code>Alt+Shift+D</code>).
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <div class="row" style="justify-content: flex-end;">
+        <button id="saveBtn" type="button" class="btn btn-primary" style="min-width: 150px;">
+          Save Settings
+        </button>
+      </div>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite">Saved</div>
+    <script type="module" src="/src/ui/options.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "gemini-voice-dictation",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Real-time Gemini voice dictation Chrome extension across any text box and web document using gemini-3.5-transcribe-live.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:icons": "node scripts/generate-icons.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.312",
+    "jsdom": "^26.1.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.4"
+  }
+}

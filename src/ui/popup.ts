@@ -1,0 +1,195 @@
+import {
+  COMMON_LANGUAGES,
+  ExtensionSettings,
+  SessionSnapshot,
+  TranscriptionMode,
+  UiToSwMessage,
+} from '../shared/types';
+
+const statusBadge = document.getElementById('statusBadge') as HTMLSpanElement;
+const setupBanner = document.getElementById('setupBanner') as HTMLDivElement;
+const setupBannerText = document.getElementById('setupBannerText') as HTMLSpanElement;
+const setupBannerBtn = document.getElementById('setupBannerBtn') as HTMLButtonElement;
+const toggleBtn = document.getElementById('toggleBtn') as HTMLButtonElement;
+const modeSmartBtn = document.getElementById('modeSmart') as HTMLButtonElement;
+const modeVerbatimBtn = document.getElementById('modeVerbatim') as HTMLButtonElement;
+const modeHint = document.getElementById('modeHint') as HTMLSpanElement;
+const langSelect = document.getElementById('langSelect') as HTMLSelectElement;
+const openOptionsBtn = document.getElementById('openOptionsBtn') as HTMLButtonElement;
+const openShortcutsBtn = document.getElementById('openShortcutsBtn') as HTMLButtonElement;
+
+let currentSettings: ExtensionSettings | null = null;
+let micPermissionState: PermissionState | 'unknown' = 'unknown';
+
+function sendMessage<T>(msg: UiToSwMessage): Promise<T> {
+  return chrome.runtime.sendMessage(msg) as Promise<T>;
+}
+
+function populateLanguages(selectedCode: string): void {
+  langSelect.innerHTML = '';
+  let found = false;
+  for (const item of COMMON_LANGUAGES) {
+    const opt = document.createElement('option');
+    opt.value = item.code;
+    opt.textContent = item.label;
+    if (item.code === selectedCode) {
+      opt.selected = true;
+      found = true;
+    }
+    langSelect.appendChild(opt);
+  }
+  if (!found && selectedCode) {
+    const customOpt = document.createElement('option');
+    customOpt.value = selectedCode;
+    customOpt.textContent = `Custom (${selectedCode})`;
+    customOpt.selected = true;
+    langSelect.appendChild(customOpt);
+  }
+}
+
+function renderMode(mode: TranscriptionMode): void {
+  const isSmart = mode === 'SMART';
+  modeSmartBtn.classList.toggle('active', isSmart);
+  modeVerbatimBtn.classList.toggle('active', !isSmart);
+  modeHint.textContent = isSmart
+    ? 'Cleans filler words, fixes self-corrections, and formats punctuation.'
+    : 'Exact word-for-word transcript (supports spoken "new line" & "new paragraph").';
+}
+
+function renderSetupBanner(snapshot: SessionSnapshot): void {
+  setupBanner.classList.remove('hidden', 'error', 'success');
+
+  if (snapshot.status === 'error' && snapshot.errorMessage) {
+    setupBanner.classList.add('error');
+    setupBannerText.textContent = snapshot.errorMessage;
+    setupBannerBtn.textContent = 'Settings';
+    setupBannerBtn.onclick = () => void chrome.runtime.openOptionsPage();
+    return;
+  }
+
+  if (currentSettings && !currentSettings.apiKey) {
+    setupBannerText.textContent = 'Add your Gemini API key to get started.';
+    setupBannerBtn.textContent = 'Add Key';
+    setupBannerBtn.onclick = () => void chrome.runtime.openOptionsPage();
+    return;
+  }
+
+  if (micPermissionState === 'prompt' || micPermissionState === 'denied') {
+    setupBannerText.textContent = 'Grant one-time microphone permission.';
+    setupBannerBtn.textContent = 'Allow Mic';
+    setupBannerBtn.onclick = () => {
+      void chrome.tabs.create({ url: chrome.runtime.getURL('permissions.html') });
+    };
+    return;
+  }
+
+  setupBanner.classList.add('hidden');
+}
+
+function renderSnapshot(snapshot: SessionSnapshot): void {
+  renderMode(snapshot.mode);
+  renderSetupBanner(snapshot);
+
+  const isActive =
+    snapshot.status === 'listening' ||
+    snapshot.status === 'connecting' ||
+    snapshot.status === 'reconnecting' ||
+    snapshot.status === 'paused';
+
+  statusBadge.className = 'badge';
+  switch (snapshot.status) {
+    case 'listening':
+      statusBadge.classList.add('live');
+      statusBadge.textContent = 'Listening';
+      break;
+    case 'connecting':
+      statusBadge.classList.add('warn');
+      statusBadge.textContent = 'Connecting';
+      break;
+    case 'reconnecting':
+      statusBadge.classList.add('warn');
+      statusBadge.textContent = 'Reconnecting';
+      break;
+    case 'paused':
+      statusBadge.textContent = 'Paused';
+      break;
+    case 'error':
+      statusBadge.classList.add('err');
+      statusBadge.textContent = 'Error';
+      break;
+    default:
+      statusBadge.classList.add('ok');
+      statusBadge.textContent = 'Ready';
+      break;
+  }
+
+  toggleBtn.className = isActive ? 'btn btn-danger popup-cta' : 'btn btn-primary popup-cta';
+  toggleBtn.textContent = isActive
+    ? 'Stop Dictation (Alt+Shift+D)'
+    : 'Start Dictation (Alt+Shift+D)';
+}
+
+async function checkMicPermission(): Promise<void> {
+  try {
+    const res = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+    micPermissionState = res.state;
+  } catch {
+    micPermissionState = 'unknown';
+  }
+}
+
+async function init(): Promise<void> {
+  await checkMicPermission();
+  const res = await sendMessage<{ snapshot: SessionSnapshot; settings: ExtensionSettings }>({
+    type: 'GET_SESSION_STATE',
+  });
+  currentSettings = res.settings;
+  populateLanguages(res.settings.languageCode);
+  renderSnapshot(res.snapshot);
+}
+
+toggleBtn.addEventListener('click', async () => {
+  const res = await sendMessage<{ snapshot: SessionSnapshot }>({ type: 'TOGGLE_DICTATION' });
+  renderSnapshot(res.snapshot);
+});
+
+modeSmartBtn.addEventListener('click', async () => {
+  const res = await sendMessage<{ snapshot: SessionSnapshot }>({
+    type: 'SET_MODE',
+    mode: 'SMART',
+  });
+  renderSnapshot(res.snapshot);
+});
+
+modeVerbatimBtn.addEventListener('click', async () => {
+  const res = await sendMessage<{ snapshot: SessionSnapshot }>({
+    type: 'SET_MODE',
+    mode: 'VERBATIM',
+  });
+  renderSnapshot(res.snapshot);
+});
+
+langSelect.addEventListener('change', async () => {
+  const res = await sendMessage<{ snapshot: SessionSnapshot }>({
+    type: 'SET_LANGUAGE',
+    languageCode: langSelect.value,
+  });
+  renderSnapshot(res.snapshot);
+});
+
+openOptionsBtn.addEventListener('click', () => {
+  void chrome.runtime.openOptionsPage();
+});
+
+openShortcutsBtn.addEventListener('click', () => {
+  void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+});
+
+chrome.runtime.onMessage.addListener((raw) => {
+  const msg = raw as { type?: string; snapshot?: SessionSnapshot };
+  if (msg.type === 'SESSION_STATE_BROADCAST' && msg.snapshot) {
+    renderSnapshot(msg.snapshot);
+  }
+});
+
+void init();
