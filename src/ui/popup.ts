@@ -10,6 +10,7 @@ const statusBadge = document.getElementById('statusBadge') as HTMLSpanElement;
 const setupBanner = document.getElementById('setupBanner') as HTMLDivElement;
 const setupBannerText = document.getElementById('setupBannerText') as HTMLSpanElement;
 const setupBannerBtn = document.getElementById('setupBannerBtn') as HTMLButtonElement;
+const setupBannerAltBtn = document.getElementById('setupBannerAltBtn') as HTMLButtonElement;
 const toggleBtn = document.getElementById('toggleBtn') as HTMLButtonElement;
 const modeSmartBtn = document.getElementById('modeSmart') as HTMLButtonElement;
 const modeVerbatimBtn = document.getElementById('modeVerbatim') as HTMLButtonElement;
@@ -72,6 +73,7 @@ function renderMode(mode: TranscriptionMode): void {
 
 function renderSetupBanner(snapshot: SessionSnapshot): void {
   setupBanner.classList.remove('hidden', 'error', 'success');
+  setupBannerAltBtn.classList.add('hidden');
 
   if (snapshot.status === 'error' && snapshot.errorMessage) {
     setupBanner.classList.add('error');
@@ -98,13 +100,19 @@ function renderSetupBanner(snapshot: SessionSnapshot): void {
   }
 
   if (activeTabIsRestricted) {
-    setupBannerText.textContent = 'New Tab / Chrome page – dictation opens in the Side Panel.';
-    setupBannerBtn.textContent = 'Open Panel';
+    setupBannerText.textContent =
+      'Chrome blocks dictation & Push-to-Talk on New Tab. Use the Side Panel or google.com.';
+    setupBannerBtn.textContent = 'Side Panel';
     setupBannerBtn.onclick = () => {
       if (activeTabWindowId !== null && chrome.sidePanel?.open) {
         void chrome.sidePanel.open({ windowId: activeTabWindowId }).catch(() => {});
         window.close();
       }
+    };
+    setupBannerAltBtn.classList.remove('hidden');
+    setupBannerAltBtn.textContent = 'google.com';
+    setupBannerAltBtn.onclick = () => {
+      void sendMessage({ type: 'OPEN_GOOGLE_SEARCH_TAB' }).then(() => window.close());
     };
     return;
   }
@@ -120,6 +128,7 @@ function renderSnapshot(snapshot: SessionSnapshot): void {
   const isActive =
     snapshot.status === 'listening' ||
     snapshot.status === 'connecting' ||
+    snapshot.status === 'finalizing' ||
     snapshot.status === 'reconnecting' ||
     snapshot.status === 'paused';
 
@@ -128,6 +137,10 @@ function renderSnapshot(snapshot: SessionSnapshot): void {
     case 'listening':
       statusBadge.classList.add('live');
       statusBadge.textContent = 'Listening';
+      break;
+    case 'finalizing':
+      statusBadge.classList.add('warn');
+      statusBadge.textContent = 'Finalizing';
       break;
     case 'connecting':
       statusBadge.classList.add('warn');

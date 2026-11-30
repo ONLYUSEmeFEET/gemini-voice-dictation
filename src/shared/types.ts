@@ -4,6 +4,7 @@ export type SessionStatus =
   | 'idle'
   | 'connecting'
   | 'listening'
+  | 'finalizing'
   | 'paused'
   | 'reconnecting'
   | 'error';
@@ -34,7 +35,8 @@ export interface ExtensionSettings {
   idleAutoStopSec: number; // 0 disables idle auto-stop
   preferInlineInsertion: boolean;
   spokenFormattingInVerbatim: boolean;
-  pushToTalkKey: string; // KeyboardEvent.code, e.g. 'AltRight' or '' (disabled)
+  pushToTalkKey: string; // Single KeyboardEvent.code or combo like 'Control+Space' ('' = disabled)
+  soundCues: boolean; // Subtle Web Audio chime on start listening & finalize complete
   hudPosition: HudPosition | null;
 }
 
@@ -49,6 +51,7 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   preferInlineInsertion: true,
   spokenFormattingInVerbatim: true,
   pushToTalkKey: '',
+  soundCues: true,
   hudPosition: null,
 };
 
@@ -106,6 +109,7 @@ export const OFFSCREEN_PORT_NAME = 'gemini-dictation-offscreen';
 
 export type SwToOffscreenMessage =
   | { type: 'START_CAPTURE'; settings: ExtensionSettings }
+  | { type: 'FINISH_CAPTURE' }
   | { type: 'STOP_CAPTURE' }
   | { type: 'PAUSE_CAPTURE' }
   | { type: 'RESUME_CAPTURE' }
@@ -164,6 +168,7 @@ export type UiToSwMessage =
   | { type: 'SET_LANGUAGE'; languageCode: string }
   | { type: 'MIC_PERMISSION_GRANTED'; autoStart?: boolean }
   | { type: 'SEARCH_GOOGLE_IN_ACTIVE_TAB'; query: string }
+  | { type: 'OPEN_GOOGLE_SEARCH_TAB' }
   | { type: 'SIDEPANEL_FOCUS'; focused: boolean }
   | { type: 'SIDEPANEL_CLEAR_SESSION' };
 

@@ -1,3 +1,9 @@
+import {
+  matchesPttKeyDown,
+  matchesPttKeyUp,
+  ParsedPttHotkey,
+  parsePttHotkey,
+} from '../shared/ptt-hotkey';
 import { getSettings, onSettingsChanged } from '../shared/storage';
 import {
   ContentToSwMessage,
@@ -27,7 +33,7 @@ let isActiveTargetFrame = isTopFrame;
 let currentMode: TranscriptionMode = 'SMART';
 let preferInlineInsertion = DEFAULT_SETTINGS.preferInlineInsertion;
 let spokenFormattingInVerbatim = DEFAULT_SETTINGS.spokenFormattingInVerbatim;
-let pushToTalkKey = DEFAULT_SETTINGS.pushToTalkKey;
+let parsedPttHotkey: ParsedPttHotkey | null = parsePttHotkey(DEFAULT_SETTINGS.pushToTalkKey);
 let pttPressed = false;
 
 let currentTargetId: string | null = null;
@@ -108,6 +114,7 @@ function handleSessionState(msg: Extract<SwToContentMessage, { type: 'SESSION_ST
   sessionActive =
     snapshot.status === 'connecting' ||
     snapshot.status === 'listening' ||
+    snapshot.status === 'finalizing' ||
     snapshot.status === 'paused' ||
     snapshot.status === 'reconnecting';
 
@@ -218,18 +225,18 @@ document.addEventListener(
   true
 );
 
-// Optional in-page Push-to-Talk hotkey (configured in Options)
+// Optional in-page Push-to-Talk hotkey (single key or modifier combo configured in Options)
 function loadPttSetting(): void {
   void getSettings()
     .then((s) => {
-      pushToTalkKey = s.pushToTalkKey;
+      parsedPttHotkey = parsePttHotkey(s.pushToTalkKey);
     })
     .catch(() => {});
 }
 
 loadPttSetting();
 onSettingsChanged((s) => {
-  pushToTalkKey = s.pushToTalkKey;
+  parsedPttHotkey = parsePttHotkey(s.pushToTalkKey);
   preferInlineInsertion = s.preferInlineInsertion;
   spokenFormattingInVerbatim = s.spokenFormattingInVerbatim;
 });
@@ -237,8 +244,10 @@ onSettingsChanged((s) => {
 window.addEventListener(
   'keydown',
   (e) => {
-    if (!pushToTalkKey || e.repeat || pttPressed) return;
-    if (e.code === pushToTalkKey) {
+    if (!parsedPttHotkey) return;
+    if (matchesPttKeyDown(e, parsedPttHotkey)) {
+      e.preventDefault();
+      if (e.repeat || pttPressed) return;
       pttPressed = true;
       sendToSw({ type: 'PTT_START' });
     }
@@ -249,8 +258,9 @@ window.addEventListener(
 window.addEventListener(
   'keyup',
   (e) => {
-    if (!pushToTalkKey || !pttPressed) return;
-    if (e.code === pushToTalkKey) {
+    if (!parsedPttHotkey || !pttPressed) return;
+    if (matchesPttKeyUp(e, parsedPttHotkey)) {
+      e.preventDefault();
       pttPressed = false;
       sendToSw({ type: 'PTT_STOP' });
     }

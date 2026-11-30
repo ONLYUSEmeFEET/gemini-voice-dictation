@@ -133,6 +133,7 @@ export class GeminiLiveClient {
   private setupComplete = false;
   private closedByUser = false;
   private pendingAudioChunks: string[] = [];
+  private pendingAudioStreamEnd = false;
   private resumeHandle: string | null = null;
   private reconnectAttempts = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -169,6 +170,7 @@ export class GeminiLiveClient {
       this.config = { ...this.config, ...nextConfig };
     }
     this.resumeHandle = null;
+    this.pendingAudioStreamEnd = false;
     this.rotating = true;
     this.clearReconnectTimer();
 
@@ -200,9 +202,13 @@ export class GeminiLiveClient {
   }
 
   sendAudioStreamEnd(): void {
+    if (this.closedByUser) return;
     if (!this.setupComplete || !this.ws || this.ws.readyState !== WS_OPEN) {
+      // Queue audioStreamEnd so quick PTT holds flush buffered PCM + end signal once setupComplete arrives
+      this.pendingAudioStreamEnd = true;
       return;
     }
+    this.pendingAudioStreamEnd = false;
     this.ws.send(
       JSON.stringify({
         realtimeInput: {
@@ -216,6 +222,7 @@ export class GeminiLiveClient {
     this.closedByUser = true;
     this.clearReconnectTimer();
     this.pendingAudioChunks = [];
+    this.pendingAudioStreamEnd = false;
     this.resumeHandle = null;
 
     if (this.ws && this.ws.readyState === WS_OPEN && this.setupComplete) {
@@ -368,6 +375,16 @@ export class GeminiLiveClient {
       if (chunk) {
         this.sendRawAudio(chunk);
       }
+    }
+    if (this.pendingAudioStreamEnd) {
+      this.pendingAudioStreamEnd = false;
+      this.ws.send(
+        JSON.stringify({
+          realtimeInput: {
+            audioStreamEnd: true,
+          },
+        })
+      );
     }
   }
 

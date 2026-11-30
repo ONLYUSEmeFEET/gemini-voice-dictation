@@ -56,7 +56,11 @@ export function sanitizeSettings(partial: Partial<ExtensionSettings> | undefined
       typeof merged.spokenFormattingInVerbatim === 'boolean'
         ? merged.spokenFormattingInVerbatim
         : DEFAULT_SETTINGS.spokenFormattingInVerbatim,
-    pushToTalkKey: typeof merged.pushToTalkKey === 'string' ? merged.pushToTalkKey : '',
+    pushToTalkKey: typeof merged.pushToTalkKey === 'string' ? merged.pushToTalkKey.trim() : '',
+    soundCues:
+      typeof merged.soundCues === 'boolean'
+        ? merged.soundCues
+        : DEFAULT_SETTINGS.soundCues,
     hudPosition:
       merged.hudPosition &&
       typeof merged.hudPosition.x === 'number' &&

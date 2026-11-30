@@ -168,6 +168,19 @@
             </div>
           </div>
 
+          <div class="switch-row">
+            <div>
+              <div class="field-label">Subtle audio cues</div>
+              <div class="field-hint">
+                Play a gentle chime when the microphone is live and when Push-to-Talk finishes finalizing text.
+              </div>
+            </div>
+            <label class="switch">
+              <input id="soundCuesToggle" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
           <div class="field">
             <label class="field-label" for="pttInput">Optional Push-to-Talk Key (Hold to Dictate)</label>
             <div class="row">
@@ -176,12 +189,16 @@
                 class="input"
                 type="text"
                 readonly
-                placeholder="Disabled – click here and press a key (e.g. Right Alt or F9)"
+                placeholder="Disabled – click here and press a key (e.g. Right Ctrl, F9) or combo (e.g. Ctrl+Space)"
               />
               <button id="clearPttBtn" type="button" class="btn btn-secondary">Clear</button>
             </div>
+            <div id="pttWarning" class="banner hidden"></div>
             <span class="field-hint">
-              Works alongside your global toggle shortcut (default <code>Alt+Shift+D</code>).
+              Supports dedicated single keys (<code>Right Ctrl</code>, <code>Right Alt</code>, <code>F9</code>) or combos (<code>Ctrl+Space</code>, <code>Alt+V</code>). Releasing the key waits briefly to finalize your last words cleanly.
+            </span>
+            <span class="field-hint">
+              <strong>Note on Chrome New Tabs:</strong> Chrome blocks extensions and in-page Push-to-Talk on <code>chrome://newtab</code>. On a New Tab, press <code>Alt+Shift+D</code> to open the Side Panel (where Push-to-Talk and Enter-to-search work), or open <code>https://www.google.com</code> (e.g. via Chrome's Home button, Startup page, or bookmark) for direct hands-free Push-to-Talk in Google Search.
             </span>
           </div>
         </div>

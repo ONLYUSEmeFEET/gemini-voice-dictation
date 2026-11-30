@@ -1,5 +1,12 @@
 import { InputTextareaAdapter } from '../content/adapters/input-textarea-adapter';
 import {
+  matchesPttKeyDown,
+  matchesPttKeyUp,
+  ParsedPttHotkey,
+  parsePttHotkey,
+} from '../shared/ptt-hotkey';
+import { onSettingsChanged } from '../shared/storage';
+import {
   DEFAULT_SETTINGS,
   ExtensionSettings,
   SessionSnapshot,
@@ -19,10 +26,13 @@ const dictationBox = document.getElementById('dictationBox') as HTMLTextAreaElem
 const searchGoogleBtn = document.getElementById('searchGoogleBtn') as HTMLButtonElement;
 const copyTextBtn = document.getElementById('copyTextBtn') as HTMLButtonElement;
 const clearTextBtn = document.getElementById('clearTextBtn') as HTMLButtonElement;
+const openGoogleBtn = document.getElementById('openGoogleBtn') as HTMLButtonElement;
 
 const adapter = new InputTextareaAdapter(dictationBox, true);
 let currentMode: TranscriptionMode = 'SMART';
 let spokenFormattingInVerbatim = DEFAULT_SETTINGS.spokenFormattingInVerbatim;
+let parsedPttHotkey: ParsedPttHotkey | null = null;
+let pttPressed = false;
 
 function sendToSw<T = unknown>(msg: UiToSwMessage): Promise<T> {
   return chrome.runtime.sendMessage(msg) as Promise<T>;
@@ -40,6 +50,7 @@ function renderSnapshot(snapshot: SessionSnapshot): void {
   const isActive =
     snapshot.status === 'listening' ||
     snapshot.status === 'connecting' ||
+    snapshot.status === 'finalizing' ||
     snapshot.status === 'reconnecting' ||
     snapshot.status === 'paused';
 
@@ -48,6 +59,11 @@ function renderSnapshot(snapshot: SessionSnapshot): void {
     case 'listening':
       statusBadge.classList.add('live');
       statusBadge.textContent = 'Listening';
+      break;
+    case 'finalizing':
+      statusBadge.classList.add('warn');
+      statusBadge.textContent = 'Finalizing...';
+      meterFill.style.width = '0%';
       break;
     case 'connecting':
       statusBadge.classList.add('warn');
@@ -140,11 +156,55 @@ clearTextBtn.addEventListener('click', () => {
   dictationBox.focus();
 });
 
+openGoogleBtn.addEventListener('click', () => {
+  void sendToSw({ type: 'OPEN_GOOGLE_SEARCH_TAB' });
+});
+
 dictationBox.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
     submitGoogleSearch();
   }
+});
+
+// Support Push-to-Talk directly inside the Side Panel as well
+window.addEventListener(
+  'keydown',
+  (e) => {
+    if (!parsedPttHotkey) return;
+    if (matchesPttKeyDown(e, parsedPttHotkey)) {
+      e.preventDefault();
+      if (e.repeat || pttPressed) return;
+      pttPressed = true;
+      void chrome.runtime.sendMessage({ type: 'PTT_START' });
+    }
+  },
+  true
+);
+
+window.addEventListener(
+  'keyup',
+  (e) => {
+    if (!parsedPttHotkey || !pttPressed) return;
+    if (matchesPttKeyUp(e, parsedPttHotkey)) {
+      e.preventDefault();
+      pttPressed = false;
+      void chrome.runtime.sendMessage({ type: 'PTT_STOP' });
+    }
+  },
+  true
+);
+
+window.addEventListener('blur', () => {
+  if (pttPressed) {
+    pttPressed = false;
+    void chrome.runtime.sendMessage({ type: 'PTT_STOP' });
+  }
+});
+
+onSettingsChanged((s) => {
+  parsedPttHotkey = parsePttHotkey(s.pushToTalkKey);
+  spokenFormattingInVerbatim = s.spokenFormattingInVerbatim;
 });
 
 dictationBox.addEventListener('focus', () => {
@@ -189,6 +249,7 @@ async function init(): Promise<void> {
     type: 'GET_SESSION_STATE',
   });
   spokenFormattingInVerbatim = res.settings.spokenFormattingInVerbatim;
+  parsedPttHotkey = parsePttHotkey(res.settings.pushToTalkKey);
   renderSnapshot(res.snapshot);
   dictationBox.focus();
 }

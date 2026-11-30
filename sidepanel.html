@@ -60,9 +60,14 @@
         <button id="clearTextBtn" type="button" class="btn btn-secondary">Clear</button>
       </div>
 
-      <p class="field-hint" style="margin: 0;">
-        Chrome blocks extensions from injecting directly into <code>chrome://newtab</code>. This panel streams your speech live and sends searches directly into your active tab. On <code>google.com</code> and normal web pages, dictation types directly into the page.
-      </p>
+      <div class="card" style="padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;">
+        <div class="field-hint" style="margin: 0; color: #cbd5e1;">
+          <strong>Why the Side Panel on New Tab?</strong> Chrome blocks extensions (and in-page Push-to-Talk) on <code>chrome://newtab</code>. Push-to-Talk works right inside this panel, or jump to <code>google.com</code> for direct in-page dictation.
+        </div>
+        <button id="openGoogleBtn" type="button" class="btn btn-secondary" style="width: 100%; padding: 7px 12px; font-size: 12.5px;">
+          Open google.com in Active Tab
+        </button>
+      </div>
     </main>
 
     <script type="module" src="/src/ui/sidepanel.ts"></script>

@@ -1,4 +1,11 @@
 import { testGeminiApiKey } from '../offscreen/gemini-live-client';
+import {
+  buildHotkeySpecFromKeyDown,
+  formatPttHotkey,
+  isModifierCode,
+  isUnsafeSingleTypingKey,
+  parsePttHotkey,
+} from '../shared/ptt-hotkey';
 import { getSettings, normalizeCustomVocabulary, saveSettings } from '../shared/storage';
 import {
   COMMON_LANGUAGES,
@@ -27,9 +34,11 @@ const vocabTextarea = document.getElementById('vocabTextarea') as HTMLTextAreaEl
 const vocabCount = document.getElementById('vocabCount') as HTMLSpanElement;
 
 const inlineToggle = document.getElementById('inlineToggle') as HTMLInputElement;
+const soundCuesToggle = document.getElementById('soundCuesToggle') as HTMLInputElement;
 const vadSelect = document.getElementById('vadSelect') as HTMLSelectElement;
 const idleSelect = document.getElementById('idleSelect') as HTMLSelectElement;
 const pttInput = document.getElementById('pttInput') as HTMLInputElement;
+const pttWarning = document.getElementById('pttWarning') as HTMLDivElement;
 const clearPttBtn = document.getElementById('clearPttBtn') as HTMLButtonElement;
 const shortcutsBtn = document.getElementById('shortcutsBtn') as HTMLButtonElement;
 const saveBtn = document.getElementById('saveBtn') as HTMLButtonElement;
@@ -38,6 +47,7 @@ const toast = document.getElementById('toast') as HTMLDivElement;
 let selectedMode: TranscriptionMode = 'SMART';
 let pttCode = '';
 let recordingPtt = false;
+let pendingModifierCode: string | null = null;
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
 // Live mic test state
@@ -196,6 +206,21 @@ async function toggleMicTest(): Promise<void> {
   }
 }
 
+function renderPttBinding(spec: string): void {
+  pttCode = spec;
+  pttInput.value = formatPttHotkey(spec);
+
+  const parsed = parsePttHotkey(spec);
+  if (parsed && parsed.modifiers.length === 0 && isUnsafeSingleTypingKey(parsed.code)) {
+    pttWarning.className = 'banner';
+    pttWarning.textContent =
+      `Warning: "${formatPttHotkey(spec)}" is a regular typing key. Prefer a combo (like Ctrl+Space) or a dedicated key (Right Ctrl, Right Alt, F9).`;
+  } else {
+    pttWarning.className = 'banner hidden';
+    pttWarning.textContent = '';
+  }
+}
+
 async function persistSettings(): Promise<void> {
   const languageCode =
     optLangSelect.value === '__custom__'
@@ -213,6 +238,7 @@ async function persistSettings(): Promise<void> {
     preferInlineInsertion: inlineToggle.checked,
     spokenFormattingInVerbatim: spokenFmtToggle.checked,
     pushToTalkKey: pttCode,
+    soundCues: soundCuesToggle.checked,
   });
 
   showToast('Settings saved');
@@ -234,13 +260,13 @@ async function init(): Promise<void> {
   updateVocabCounter();
 
   inlineToggle.checked = settings.preferInlineInsertion;
+  soundCuesToggle.checked = settings.soundCues;
   vadSelect.value = String(settings.vadSilenceMs);
   if (!vadSelect.value) vadSelect.value = '800';
   idleSelect.value = String(settings.idleAutoStopSec);
   if (!idleSelect.value) idleSelect.value = '60';
 
-  pttCode = settings.pushToTalkKey;
-  pttInput.value = pttCode;
+  renderPttBinding(settings.pushToTalkKey);
 
   await refreshMicrophones(settings.microphoneDeviceId);
 }
@@ -301,12 +327,15 @@ vocabTextarea.addEventListener('input', updateVocabCounter);
 
 pttInput.addEventListener('focus', () => {
   recordingPtt = true;
-  pttInput.placeholder = 'Press any key now (Esc to cancel)...';
+  pendingModifierCode = null;
+  pttInput.placeholder = 'Press a key or combo now (Esc to cancel)...';
 });
 
 pttInput.addEventListener('blur', () => {
   recordingPtt = false;
-  pttInput.placeholder = 'Disabled – click here and press a key (e.g. Right Alt or F9)';
+  pendingModifierCode = null;
+  pttInput.placeholder =
+    'Disabled – click here and press a key (e.g. Right Ctrl, F9) or combo (e.g. Ctrl+Space)';
 });
 
 pttInput.addEventListener('keydown', (e) => {
@@ -316,14 +345,33 @@ pttInput.addEventListener('keydown', (e) => {
     pttInput.blur();
     return;
   }
-  pttCode = e.code;
-  pttInput.value = pttCode;
+
+  // If the user presses a modifier key, hold it briefly in case they press a second key for a combo
+  if (isModifierCode(e.code)) {
+    pendingModifierCode = e.code;
+    pttInput.value = `${formatPttHotkey(e.code)} + ... (release to bind standalone)`;
+    return;
+  }
+
+  pendingModifierCode = null;
+  const spec = buildHotkeySpecFromKeyDown(e);
+  renderPttBinding(spec);
   pttInput.blur();
 });
 
+pttInput.addEventListener('keyup', (e) => {
+  if (!recordingPtt) return;
+  if (pendingModifierCode && e.code === pendingModifierCode) {
+    e.preventDefault();
+    const standalone = pendingModifierCode;
+    pendingModifierCode = null;
+    renderPttBinding(standalone);
+    pttInput.blur();
+  }
+});
+
 clearPttBtn.addEventListener('click', () => {
-  pttCode = '';
-  pttInput.value = '';
+  renderPttBinding('');
 });
 
 shortcutsBtn.addEventListener('click', () => {

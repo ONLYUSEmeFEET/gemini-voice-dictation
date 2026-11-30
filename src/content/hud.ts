@@ -154,6 +154,11 @@ const HUD_STYLES = `
   animation: pulse 1s ease-in-out infinite;
 }
 
+.pill.finalizing .dot {
+  background: #38bdf8;
+  animation: pulse 0.8s ease-in-out infinite;
+}
+
 .pill.paused .dot {
   background: #94a3b8;
 }
@@ -509,6 +514,11 @@ export class DictationHud {
       case 'listening':
         this.statusEl.textContent = 'Listening';
         this.pauseBtn.textContent = '❚❚';
+        break;
+      case 'finalizing':
+        this.statusEl.textContent = 'Finalizing...';
+        this.pauseBtn.textContent = '❚❚';
+        this.updateAudioLevel(0);
         break;
       case 'paused':
         this.statusEl.textContent = 'Paused';

@@ -19,8 +19,61 @@ let liveClient: GeminiLiveClient | null = null;
 let vad: HybridVad | null = null;
 let activeSettings: ExtensionSettings | null = null;
 let isPaused = false;
+let isFinalizing = false;
+let playedReadyChime = false;
+let finalizeTimer: ReturnType<typeof setTimeout> | null = null;
+let finalizeSettleTimer: ReturnType<typeof setTimeout> | null = null;
 let sessionId = 0;
 let lastAudioLevelSentAt = 0;
+
+const FINALIZE_TIMEOUT_MS = 2500;
+
+function clearFinalizeTimers(): void {
+  if (finalizeTimer !== null) {
+    clearTimeout(finalizeTimer);
+    finalizeTimer = null;
+  }
+  if (finalizeSettleTimer !== null) {
+    clearTimeout(finalizeSettleTimer);
+    finalizeSettleTimer = null;
+  }
+}
+
+/**
+ * Plays a gentle, non-intrusive Web Audio cue when dictation goes live or finishes.
+ */
+function playChime(kind: 'ready' | 'done'): void {
+  if (!activeSettings?.soundCues) return;
+  try {
+    const ctx = new AudioContext();
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+
+    if (kind === 'ready') {
+      osc.frequency.setValueAtTime(587.33, now); // D5
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.055); // A5
+    } else {
+      osc.frequency.setValueAtTime(659.25, now); // E5
+      osc.frequency.exponentialRampToValueAtTime(493.88, now + 0.065); // B4
+    }
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.055, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.09);
+    osc.onended = () => {
+      void ctx.close().catch(() => {});
+    };
+  } catch {
+    // Ignore audio output errors
+  }
+}
 
 function postToSw(msg: OffscreenToSwMessage): void {
   try {
@@ -64,14 +117,7 @@ function classifyMicError(err: unknown): { code: SessionErrorCode; message: stri
   };
 }
 
-async function stopAll(emitIdle = true): Promise<void> {
-  isPaused = false;
-
-  if (liveClient) {
-    liveClient.disconnect();
-    liveClient = null;
-  }
-
+async function stopMicOnly(): Promise<void> {
   if (workletNode) {
     workletNode.port.onmessage = null;
     workletNode.disconnect();
@@ -105,10 +151,56 @@ async function stopAll(emitIdle = true): Promise<void> {
   }
 
   vad = null;
+}
+
+async function stopAll(emitIdle = true): Promise<void> {
+  clearFinalizeTimers();
+  isPaused = false;
+  isFinalizing = false;
+  playedReadyChime = false;
+
+  if (liveClient) {
+    liveClient.disconnect();
+    liveClient = null;
+  }
+
+  await stopMicOnly();
 
   if (emitIdle) {
     postToSw({ type: 'STATE_CHANGED', status: 'idle' });
   }
+}
+
+function completeFinalization(): void {
+  if (!isFinalizing) return;
+  clearFinalizeTimers();
+  playChime('done');
+  void stopAll(true);
+}
+
+async function finishCaptureGracefully(): Promise<void> {
+  if (!liveClient) {
+    await stopAll(true);
+    return;
+  }
+  if (isFinalizing) return;
+
+  isFinalizing = true;
+  isPaused = false;
+  clearFinalizeTimers();
+
+  // Immediately stop mic capture so no key-release noise enters the stream
+  await stopMicOnly();
+  postToSw({ type: 'AUDIO_LEVEL', rms: 0 });
+  postToSw({ type: 'STATE_CHANGED', status: 'finalizing' });
+
+  // Flush end-of-speech signal (queued automatically if still awaiting setupComplete)
+  liveClient.sendAudioStreamEnd();
+
+  // Safety timeout in case user released PTT without speaking
+  finalizeTimer = setTimeout(() => {
+    completeFinalization();
+  }, FINALIZE_TIMEOUT_MS);
 }
 
 function createLiveClient(settings: ExtensionSettings, currentSessionId: number): GeminiLiveClient {
@@ -122,9 +214,16 @@ function createLiveClient(settings: ExtensionSettings, currentSessionId: number)
     {
       onStatus: (status: SessionStatus, errorMessage?: string, errorCode?: SessionErrorCode) => {
         if (currentSessionId !== sessionId) return;
+        if (isFinalizing && status !== 'error') {
+          return;
+        }
         if (isPaused && status === 'listening') {
           postToSw({ type: 'STATE_CHANGED', status: 'paused' });
           return;
+        }
+        if (status === 'listening' && !playedReadyChime) {
+          playedReadyChime = true;
+          playChime('ready');
         }
         postToSw({ type: 'STATE_CHANGED', status, errorMessage, errorCode });
         if (status === 'error') {
@@ -132,7 +231,7 @@ function createLiveClient(settings: ExtensionSettings, currentSessionId: number)
         }
       },
       onInterim: (text: string) => {
-        if (currentSessionId !== sessionId || isPaused) return;
+        if (currentSessionId !== sessionId || isPaused || isFinalizing) return;
         postToSw({ type: 'TRANSCRIPT_INTERIM', text, sessionId: currentSessionId });
       },
       onFinal: (text: string) => {
@@ -143,10 +242,19 @@ function createLiveClient(settings: ExtensionSettings, currentSessionId: number)
           mode: activeSettings?.mode ?? settings.mode,
           sessionId: currentSessionId,
         });
+        if (isFinalizing) {
+          if (finalizeSettleTimer !== null) clearTimeout(finalizeSettleTimer);
+          finalizeSettleTimer = setTimeout(() => {
+            completeFinalization();
+          }, 140);
+        }
       },
       onTurnComplete: () => {
         if (currentSessionId !== sessionId) return;
         postToSw({ type: 'TURN_COMPLETE', sessionId: currentSessionId });
+        if (isFinalizing) {
+          completeFinalization();
+        }
       },
     }
   );
@@ -299,6 +407,9 @@ function handleMessage(msg: SwToOffscreenMessage): void {
   switch (msg.type) {
     case 'START_CAPTURE':
       void startCapture(msg.settings);
+      break;
+    case 'FINISH_CAPTURE':
+      void finishCaptureGracefully();
       break;
     case 'STOP_CAPTURE':
       void stopAll(true);

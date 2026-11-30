@@ -213,4 +213,44 @@ describe('GeminiLiveClient', () => {
     const result = await promise;
     expect(result.ok).toBe(true);
   });
+
+  it('queues audioStreamEnd called before setupComplete and flushes after buffered PCM', async () => {
+    let ws!: MockWebSocket;
+    const client = new GeminiLiveClient(
+      {
+        apiKey: 'key',
+        mode: 'SMART',
+        languageCode: '',
+        customVocabulary: [],
+      },
+      {
+        onStatus: () => {},
+        onInterim: () => {},
+        onFinal: () => {},
+      },
+      (url) => {
+        ws = new MockWebSocket(url);
+        return ws;
+      }
+    );
+
+    client.connect();
+    // Simulate quick PTT hold & release before handshake finishes
+    client.sendAudioChunk('PCM1');
+    client.sendAudioStreamEnd();
+
+    ws.simulateOpen();
+    ws.simulateMessage(JSON.stringify({ setupComplete: {} }));
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(ws.sent).toHaveLength(3);
+    expect(JSON.parse(ws.sent[1]!)).toEqual({
+      realtimeInput: { audio: { data: 'PCM1', mimeType: 'audio/pcm;rate=16000' } },
+    });
+    expect(JSON.parse(ws.sent[2]!)).toEqual({
+      realtimeInput: { audioStreamEnd: true },
+    });
+
+    client.disconnect();
+  });
 });

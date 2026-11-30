@@ -36,6 +36,7 @@ let activeTargetKind: TargetKind = 'none';
 let hasTranscriptInCurrentSession = false;
 let currentSessionId = 0;
 let stoppingRequested = false;
+let pendingPttFinish = false;
 
 function getSnapshot(): SessionSnapshot {
   return {
@@ -48,7 +49,13 @@ function getSnapshot(): SessionSnapshot {
 }
 
 function isActiveStatus(s: SessionStatus): boolean {
-  return s === 'connecting' || s === 'listening' || s === 'paused' || s === 'reconnecting';
+  return (
+    s === 'connecting' ||
+    s === 'listening' ||
+    s === 'finalizing' ||
+    s === 'paused' ||
+    s === 'reconnecting'
+  );
 }
 
 function updateBadge(): void {
@@ -56,6 +63,11 @@ function updateBadge(): void {
     case 'listening':
       void chrome.action.setBadgeText({ text: 'ON' });
       void chrome.action.setBadgeBackgroundColor({ color: '#ef4444' });
+      void chrome.action.setBadgeTextColor?.({ color: '#ffffff' });
+      break;
+    case 'finalizing':
+      void chrome.action.setBadgeText({ text: '...' });
+      void chrome.action.setBadgeBackgroundColor({ color: '#3b82f6' });
       void chrome.action.setBadgeTextColor?.({ color: '#ffffff' });
       break;
     case 'connecting':
@@ -269,6 +281,7 @@ async function startDictation(explicitTabId?: number): Promise<void> {
   errorMessage = null;
   errorCode = null;
   stoppingRequested = false;
+  pendingPttFinish = false;
 
   if (!currentSettings.apiKey) {
     status = 'error';
@@ -301,6 +314,12 @@ async function startDictation(explicitTabId?: number): Promise<void> {
       type: 'START_CAPTURE',
       settings: currentSettings,
     } satisfies SwToOffscreenMessage);
+    if (pendingPttFinish) {
+      pendingPttFinish = false;
+      status = 'finalizing';
+      await syncAllState();
+      port.postMessage({ type: 'FINISH_CAPTURE' } satisfies SwToOffscreenMessage);
+    }
   } catch (err) {
     status = 'error';
     errorCode = 'MIC_ERROR';
@@ -310,8 +329,23 @@ async function startDictation(explicitTabId?: number): Promise<void> {
   }
 }
 
+async function finishDictationGracefully(): Promise<void> {
+  if (!isActiveStatus(status) || status === 'finalizing') return;
+  if (!offscreenPort) {
+    // Still booting offscreen during an ultra-short PTT press – finish right after START_CAPTURE
+    pendingPttFinish = true;
+    status = 'finalizing';
+    await syncAllState();
+    return;
+  }
+  status = 'finalizing';
+  await syncAllState();
+  postToOffscreen({ type: 'FINISH_CAPTURE' });
+}
+
 async function stopDictation(): Promise<void> {
   stoppingRequested = true;
+  pendingPttFinish = false;
   if (offscreenPort) {
     postToOffscreen({ type: 'STOP_CAPTURE' });
   }
@@ -644,8 +678,20 @@ chrome.runtime.onMessage.addListener((raw, sender, sendResponse) => {
 
     case 'PTT_STOP':
       if (isActiveStatus(status)) {
-        void stopDictation();
+        void finishDictationGracefully();
       }
+      sendResponse({ ok: true });
+      return false;
+
+    case 'OPEN_GOOGLE_SEARCH_TAB':
+      void (async () => {
+        const tabId = activeTabId ?? (await resolveCurrentActiveTab());
+        if (tabId !== null) {
+          await chrome.tabs.update(tabId, { url: 'https://www.google.com/' });
+        } else {
+          await chrome.tabs.create({ url: 'https://www.google.com/' });
+        }
+      })();
       sendResponse({ ok: true });
       return false;
 
