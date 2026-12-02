@@ -2,18 +2,85 @@
   --bg: #0b1120;
   --surface: #111827;
   --surface-elevated: #1e293b;
+  --surface-elevated-hover: #293548;
+  --input-bg: #0f172a;
   --border: rgba(148, 163, 184, 0.18);
   --border-strong: rgba(148, 163, 184, 0.32);
   --text: #f8fafc;
+  --text-secondary: #e2e8f0;
   --text-muted: #94a3b8;
+  --link: #60a5fa;
   --accent: #3b82f6;
   --accent-hover: #2563eb;
   --accent-soft: rgba(59, 130, 246, 0.16);
+  --accent-text: #93c5fd;
   --danger: #ef4444;
   --danger-hover: #dc2626;
   --success: #22c55e;
   --warning: #f59e0b;
+  --banner-warn-bg: rgba(245, 158, 11, 0.12);
+  --banner-warn-border: rgba(245, 158, 11, 0.32);
+  --banner-warn-text: #fde68a;
+  --banner-err-bg: rgba(239, 68, 68, 0.12);
+  --banner-err-border: rgba(239, 68, 68, 0.35);
+  --banner-err-text: #fecaca;
+  --banner-ok-bg: rgba(34, 197, 94, 0.12);
+  --banner-ok-border: rgba(34, 197, 94, 0.35);
+  --banner-ok-text: #bbf7d0;
+  --badge-bg: rgba(148, 163, 184, 0.14);
+  --badge-text: #cbd5e1;
+  --badge-ok-bg: rgba(34, 197, 94, 0.16);
+  --badge-ok-text: #86efac;
+  --badge-warn-bg: rgba(245, 158, 11, 0.16);
+  --badge-warn-text: #fcd34d;
+  --badge-err-bg: rgba(239, 68, 68, 0.16);
+  --badge-err-text: #fca5a5;
+  --badge-live-bg: rgba(239, 68, 68, 0.2);
+  --badge-live-text: #fecaca;
+  --switch-track: #334155;
+  --shadow-toast: 0 10px 28px rgba(2, 6, 23, 0.5);
   --radius: 12px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-elevated: #f1f5f9;
+    --surface-elevated-hover: #e2e8f0;
+    --input-bg: #ffffff;
+    --border: rgba(15, 23, 42, 0.1);
+    --border-strong: rgba(15, 23, 42, 0.2);
+    --text: #0f172a;
+    --text-secondary: #1e293b;
+    --text-muted: #64748b;
+    --link: #2563eb;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: rgba(37, 99, 235, 0.1);
+    --accent-text: #1d4ed8;
+    --banner-warn-bg: #fffbeb;
+    --banner-warn-border: #fde68a;
+    --banner-warn-text: #92400e;
+    --banner-err-bg: #fef2f2;
+    --banner-err-border: #fecaca;
+    --banner-err-text: #991b1b;
+    --banner-ok-bg: #f0fdf4;
+    --banner-ok-border: #bbf7d0;
+    --banner-ok-text: #166534;
+    --badge-bg: #f1f5f9;
+    --badge-text: #475569;
+    --badge-ok-bg: #dcfce7;
+    --badge-ok-text: #166534;
+    --badge-warn-bg: #fef3c7;
+    --badge-warn-text: #92400e;
+    --badge-err-bg: #fee2e2;
+    --badge-err-text: #991b1b;
+    --badge-live-bg: #fee2e2;
+    --badge-live-text: #b91c1c;
+    --switch-track: #cbd5e1;
+    --shadow-toast: 0 10px 28px rgba(15, 23, 42, 0.14);
+  }
 }
 
 * {
@@ -33,7 +100,7 @@ body {
 }
 
 a {
-  color: #60a5fa;
+  color: var(--link);
   text-decoration: none;
 }
 
@@ -47,6 +114,23 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  background: var(--surface-elevated);
+  padding: 1px 5px;
+  border-radius: 5px;
 }
 
 .card {
@@ -104,7 +188,7 @@ textarea {
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #293548;
+  background: var(--surface-elevated-hover);
 }
 
 .btn-ghost {
@@ -116,7 +200,7 @@ textarea {
 
 .btn-ghost:hover:not(:disabled) {
   color: var(--text);
-  background: rgba(148, 163, 184, 0.1);
+  background: var(--surface-elevated);
 }
 
 .field {
@@ -128,7 +212,7 @@ textarea {
 .field-label {
   font-size: 13px;
   font-weight: 600;
-  color: #e2e8f0;
+  color: var(--text-secondary);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -144,7 +228,7 @@ textarea {
 .select,
 .textarea {
   width: 100%;
-  background: #0f172a;
+  background: var(--input-bg);
   border: 1px solid var(--border-strong);
   border-radius: 9px;
   padding: 9px 12px;
@@ -175,28 +259,29 @@ textarea {
   font-weight: 600;
   border-radius: 9999px;
   padding: 3px 10px;
-  background: rgba(148, 163, 184, 0.14);
-  color: #cbd5e1;
+  background: var(--badge-bg);
+  color: var(--badge-text);
+  white-space: nowrap;
 }
 
 .badge.ok {
-  background: rgba(34, 197, 94, 0.16);
-  color: #86efac;
+  background: var(--badge-ok-bg);
+  color: var(--badge-ok-text);
 }
 
 .badge.warn {
-  background: rgba(245, 158, 11, 0.16);
-  color: #fcd34d;
+  background: var(--badge-warn-bg);
+  color: var(--badge-warn-text);
 }
 
 .badge.err {
-  background: rgba(239, 68, 68, 0.16);
-  color: #fca5a5;
+  background: var(--badge-err-bg);
+  color: var(--badge-err-text);
 }
 
 .badge.live {
-  background: rgba(239, 68, 68, 0.2);
-  color: #fecaca;
+  background: var(--badge-live-bg);
+  color: var(--badge-live-text);
 }
 
 .segmented {
@@ -205,7 +290,7 @@ textarea {
   gap: 4px;
   padding: 4px;
   border-radius: 10px;
-  background: #0f172a;
+  background: var(--input-bg);
   border: 1px solid var(--border);
 }
 
@@ -223,7 +308,7 @@ textarea {
 
 .segmented button.active {
   background: var(--accent-soft);
-  color: #93c5fd;
+  color: var(--accent-text);
   box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.35);
 }
 
@@ -235,21 +320,21 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  border: 1px solid rgba(245, 158, 11, 0.32);
-  background: rgba(245, 158, 11, 0.12);
-  color: #fde68a;
+  border: 1px solid var(--banner-warn-border);
+  background: var(--banner-warn-bg);
+  color: var(--banner-warn-text);
 }
 
 .banner.error {
-  border-color: rgba(239, 68, 68, 0.35);
-  background: rgba(239, 68, 68, 0.12);
-  color: #fecaca;
+  border-color: var(--banner-err-border);
+  background: var(--banner-err-bg);
+  color: var(--banner-err-text);
 }
 
 .banner.success {
-  border-color: rgba(34, 197, 94, 0.35);
-  background: rgba(34, 197, 94, 0.12);
-  color: #bbf7d0;
+  border-color: var(--banner-ok-border);
+  background: var(--banner-ok-bg);
+  color: var(--banner-ok-text);
 }
 
 .switch-row {
@@ -276,7 +361,7 @@ textarea {
 .slider {
   position: absolute;
   inset: 0;
-  background: #334155;
+  background: var(--switch-track);
   border-radius: 999px;
   cursor: pointer;
   transition: background 0.18s ease;
@@ -291,6 +376,7 @@ textarea {
   bottom: 3px;
   background: #ffffff;
   border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   transition: transform 0.18s ease;
 }
 
@@ -300,6 +386,60 @@ textarea {
 
 .switch input:checked + .slider::before {
   transform: translateX(18px);
+}
+
+.switch input:focus-visible + .slider {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Welcome onboarding card */
+.onboarding-card {
+  border-color: rgba(59, 130, 246, 0.38);
+  background: linear-gradient(180deg, var(--accent-soft) 0%, var(--surface) 42%);
+}
+
+.step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.step-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  margin-top: 1px;
+}
+
+.step-item.done .step-num {
+  background: var(--badge-ok-bg);
+  color: var(--badge-ok-text);
+}
+
+.step-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 /* Popup layout */
@@ -384,7 +524,7 @@ body.options-page {
   margin: 0 0 14px;
   font-size: 15.5px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text);
 }
 
 .row {
@@ -409,7 +549,7 @@ body.options-page {
   width: 100%;
   height: 8px;
   border-radius: 999px;
-  background: #0f172a;
+  background: var(--input-bg);
   overflow: hidden;
   border: 1px solid var(--border);
 }
@@ -427,12 +567,12 @@ body.options-page {
   bottom: 24px;
   padding: 10px 16px;
   border-radius: 10px;
-  background: #1e293b;
-  border: 1px solid rgba(96, 165, 250, 0.4);
-  color: #f8fafc;
+  background: var(--surface-elevated);
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  color: var(--text);
   font-size: 13px;
   font-weight: 500;
-  box-shadow: 0 10px 28px rgba(2, 6, 23, 0.5);
+  box-shadow: var(--shadow-toast);
   opacity: 0;
   transform: translateY(8px);
   pointer-events: none;
@@ -442,6 +582,16 @@ body.options-page {
 .toast.visible {
   opacity: 1;
   transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .slider,
+  .slider::before,
+  .meter-fill,
+  .toast {
+    transition: none;
+  }
 }
 
 .hidden {

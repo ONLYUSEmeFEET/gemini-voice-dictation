@@ -7,6 +7,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:icons": "node scripts/generate-icons.mjs",
+    "build:promo": "node scripts/generate-promo.mjs",
+    "zip": "node scripts/package-zip.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"

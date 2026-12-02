@@ -9,9 +9,14 @@ export interface HudCallbacks {
   onTogglePause: () => void;
   onStop: () => void;
   onToggleMode: (nextMode: TranscriptionMode) => void;
-  onPositionChanged: (pos: HudPosition) => void;
+  onPositionChanged: (pos: HudPosition | null) => void;
   onOpenOptions: () => void;
 }
+
+const SVG_GRIP = `<svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true"><circle cx="2.5" cy="2.5" r="1.2"/><circle cx="7.5" cy="2.5" r="1.2"/><circle cx="2.5" cy="7" r="1.2"/><circle cx="7.5" cy="7" r="1.2"/><circle cx="2.5" cy="11.5" r="1.2"/><circle cx="7.5" cy="11.5" r="1.2"/></svg>`;
+const SVG_PAUSE = `<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2" y="1.5" width="2.8" height="9" rx="0.9"/><rect x="7.2" y="1.5" width="2.8" height="9" rx="0.9"/></svg>`;
+const SVG_PLAY = `<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 1.7a.6.6 0 0 1 .9-.52l6.7 4.3a.6.6 0 0 1 0 1.04l-6.7 4.3A.6.6 0 0 1 3 10.3V1.7z"/></svg>`;
+const SVG_STOP = `<svg width="11" height="11" viewBox="0 0 11 11" fill="currentColor" aria-hidden="true"><rect x="1.5" y="1.5" width="8" height="8" rx="1.6"/></svg>`;
 
 const HUD_STYLES = `
 :host {
@@ -39,10 +44,10 @@ const HUD_STYLES = `
   width: min(440px, calc(100vw - 32px));
   max-height: 150px;
   overflow-y: auto;
-  background: rgba(15, 23, 42, 0.92);
+  background: rgba(15, 23, 42, 0.94);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  border: 1px solid rgba(148, 163, 184, 0.24);
   border-radius: 14px;
   padding: 10px 14px;
   box-shadow: 0 14px 36px rgba(2, 6, 23, 0.45);
@@ -71,7 +76,7 @@ const HUD_STYLES = `
 }
 
 .mini-btn {
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  border: 1px solid rgba(148, 163, 184, 0.28);
   background: rgba(30, 41, 59, 0.9);
   color: #e2e8f0;
   font-size: 11px;
@@ -84,6 +89,13 @@ const HUD_STYLES = `
 
 .mini-btn:hover {
   background: rgba(51, 65, 85, 0.95);
+}
+
+.mini-btn:focus-visible,
+.mode-btn:focus-visible,
+.icon-btn:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
 }
 
 .preview-body {
@@ -103,11 +115,11 @@ const HUD_STYLES = `
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   height: 42px;
-  padding: 0 12px 0 10px;
+  padding: 0 10px 0 9px;
   border-radius: 9999px;
-  background: rgba(15, 23, 42, 0.92);
+  background: rgba(15, 23, 42, 0.94);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid rgba(96, 165, 250, 0.35);
@@ -132,6 +144,17 @@ const HUD_STYLES = `
 .pill.error {
   border-color: rgba(248, 113, 113, 0.7);
   box-shadow: 0 12px 32px rgba(2, 6, 23, 0.5), 0 0 16px rgba(239, 68, 68, 0.25);
+}
+
+.grip {
+  display: inline-flex;
+  align-items: center;
+  color: rgba(148, 163, 184, 0.55);
+  flex-shrink: 0;
+}
+
+.pill:hover .grip {
+  color: rgba(203, 213, 225, 0.85);
 }
 
 .dot {
@@ -170,6 +193,18 @@ const HUD_STYLES = `
 @keyframes pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.45; transform: scale(0.86); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill.listening .dot,
+  .pill.connecting .dot,
+  .pill.reconnecting .dot,
+  .pill.finalizing .dot {
+    animation: none;
+  }
+  .bar {
+    transition: none;
+  }
 }
 
 .bars {
@@ -232,7 +267,6 @@ const HUD_STYLES = `
   background: rgba(51, 65, 85, 0.55);
   color: #e2e8f0;
   cursor: pointer;
-  font-size: 12px;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
@@ -242,12 +276,12 @@ const HUD_STYLES = `
 }
 
 .icon-btn.stop {
-  background: rgba(239, 68, 68, 0.2);
+  background: rgba(239, 68, 68, 0.22);
   color: #fca5a5;
 }
 
 .icon-btn.stop:hover {
-  background: rgba(239, 68, 68, 0.4);
+  background: rgba(239, 68, 68, 0.44);
   color: #ffffff;
 }
 `;
@@ -286,7 +320,7 @@ export class DictationHud {
     if (this.host && this.host.isConnected) return;
 
     const host = document.createElement('div');
-    host.setAttribute('data-gemini-dictation-hud', '1');
+    host.setAttribute('data-voice-dictation-hud', '1');
     const shadow = host.attachShadow({ mode: 'closed' });
 
     const style = document.createElement('style');
@@ -299,6 +333,8 @@ export class DictationHud {
     // Preview drawer (auto-shown for Google Docs / fallback editors / clipboard mode)
     const preview = document.createElement('div');
     preview.className = 'preview';
+    preview.setAttribute('role', 'region');
+    preview.setAttribute('aria-label', 'Live dictation preview');
 
     const previewHeader = document.createElement('div');
     previewHeader.className = 'preview-header';
@@ -312,6 +348,7 @@ export class DictationHud {
     const copyBtn = document.createElement('button');
     copyBtn.type = 'button';
     copyBtn.className = 'mini-btn';
+    copyBtn.setAttribute('aria-label', 'Copy transcript to clipboard');
     copyBtn.textContent = 'Copy';
     copyBtn.addEventListener('mousedown', (e) => e.preventDefault());
     copyBtn.addEventListener('click', () => {
@@ -343,12 +380,19 @@ export class DictationHud {
     // Compact status pill
     const pill = document.createElement('div');
     pill.className = 'pill connecting';
+    pill.title = 'Drag to move – double-click to re-center';
+
+    const grip = document.createElement('span');
+    grip.className = 'grip';
+    grip.innerHTML = SVG_GRIP;
 
     const dot = document.createElement('span');
     dot.className = 'dot';
+    dot.setAttribute('aria-hidden', 'true');
 
     const bars = document.createElement('span');
     bars.className = 'bars';
+    bars.setAttribute('aria-hidden', 'true');
     this.barEls = [];
     for (let i = 0; i < 5; i++) {
       const bar = document.createElement('span');
@@ -359,12 +403,15 @@ export class DictationHud {
 
     const statusLabel = document.createElement('span');
     statusLabel.className = 'status-label';
+    statusLabel.setAttribute('role', 'status');
+    statusLabel.setAttribute('aria-live', 'polite');
     statusLabel.textContent = 'Connecting...';
 
     const modeBtn = document.createElement('button');
     modeBtn.type = 'button';
     modeBtn.className = 'mode-btn';
     modeBtn.title = 'Switch Smart / Verbatim mode';
+    modeBtn.setAttribute('aria-label', 'Switch transcription mode');
     modeBtn.textContent = 'Smart';
     modeBtn.addEventListener('mousedown', (e) => e.preventDefault());
     modeBtn.addEventListener('click', (e) => {
@@ -376,8 +423,9 @@ export class DictationHud {
     const pauseBtn = document.createElement('button');
     pauseBtn.type = 'button';
     pauseBtn.className = 'icon-btn';
-    pauseBtn.title = 'Pause / Resume';
-    pauseBtn.textContent = '❚❚';
+    pauseBtn.title = 'Pause dictation';
+    pauseBtn.setAttribute('aria-label', 'Pause dictation');
+    pauseBtn.innerHTML = SVG_PAUSE;
     pauseBtn.addEventListener('mousedown', (e) => e.preventDefault());
     pauseBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -388,14 +436,15 @@ export class DictationHud {
     stopBtn.type = 'button';
     stopBtn.className = 'icon-btn stop';
     stopBtn.title = 'Stop dictation';
-    stopBtn.textContent = '■';
+    stopBtn.setAttribute('aria-label', 'Stop dictation');
+    stopBtn.innerHTML = SVG_STOP;
     stopBtn.addEventListener('mousedown', (e) => e.preventDefault());
     stopBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       this.callbacks.onStop();
     });
 
-    pill.append(dot, bars, statusLabel, modeBtn, pauseBtn, stopBtn);
+    pill.append(grip, dot, bars, statusLabel, modeBtn, pauseBtn, stopBtn);
 
     this.attachDragHandlers(pill, wrap);
 
@@ -420,8 +469,17 @@ export class DictationHud {
 
   private attachDragHandlers(pill: HTMLDivElement, wrap: HTMLDivElement): void {
     let dragging = false;
+    let moved = false;
     let offsetX = 0;
     let offsetY = 0;
+
+    pill.addEventListener('dblclick', (e) => {
+      if ((e.target as HTMLElement).closest('button')) return;
+      e.preventDefault();
+      this.position = null;
+      this.applyPosition();
+      this.callbacks.onPositionChanged(null);
+    });
 
     pill.addEventListener('mousedown', (e) => {
       // Never steal focus from the user's active text box!
@@ -429,6 +487,7 @@ export class DictationHud {
       if ((e.target as HTMLElement).closest('button')) return;
 
       dragging = true;
+      moved = false;
       pill.classList.add('dragging');
       const rect = wrap.getBoundingClientRect();
       offsetX = e.clientX - rect.left;
@@ -436,6 +495,7 @@ export class DictationHud {
 
       const onMove = (moveEvent: MouseEvent) => {
         if (!dragging) return;
+        moved = true;
         const maxX = Math.max(8, window.innerWidth - rect.width - 8);
         const maxY = Math.max(8, window.innerHeight - rect.height - 8);
         const x = Math.max(8, Math.min(moveEvent.clientX - offsetX, maxX));
@@ -450,7 +510,7 @@ export class DictationHud {
         pill.classList.remove('dragging');
         window.removeEventListener('mousemove', onMove);
         window.removeEventListener('mouseup', onUp);
-        if (this.position) {
+        if (moved && this.position) {
           this.callbacks.onPositionChanged(this.position);
         }
       };
@@ -505,24 +565,32 @@ export class DictationHud {
     switch (snapshot.status) {
       case 'connecting':
         this.statusEl.textContent = 'Connecting...';
-        this.pauseBtn.textContent = '❚❚';
+        this.pauseBtn.innerHTML = SVG_PAUSE;
+        this.pauseBtn.title = 'Pause dictation';
+        this.pauseBtn.setAttribute('aria-label', 'Pause dictation');
         break;
       case 'reconnecting':
         this.statusEl.textContent = 'Reconnecting...';
-        this.pauseBtn.textContent = '❚❚';
+        this.pauseBtn.innerHTML = SVG_PAUSE;
+        this.pauseBtn.title = 'Pause dictation';
+        this.pauseBtn.setAttribute('aria-label', 'Pause dictation');
         break;
       case 'listening':
         this.statusEl.textContent = 'Listening';
-        this.pauseBtn.textContent = '❚❚';
+        this.pauseBtn.innerHTML = SVG_PAUSE;
+        this.pauseBtn.title = 'Pause dictation';
+        this.pauseBtn.setAttribute('aria-label', 'Pause dictation');
         break;
       case 'finalizing':
         this.statusEl.textContent = 'Finalizing...';
-        this.pauseBtn.textContent = '❚❚';
+        this.pauseBtn.innerHTML = SVG_PAUSE;
         this.updateAudioLevel(0);
         break;
       case 'paused':
         this.statusEl.textContent = 'Paused';
-        this.pauseBtn.textContent = '▶';
+        this.pauseBtn.innerHTML = SVG_PLAY;
+        this.pauseBtn.title = 'Resume dictation';
+        this.pauseBtn.setAttribute('aria-label', 'Resume dictation');
         this.updateAudioLevel(0);
         break;
       case 'error':

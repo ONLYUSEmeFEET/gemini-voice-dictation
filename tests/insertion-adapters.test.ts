@@ -129,6 +129,17 @@ describe('TargetDetector', () => {
     expect(detected.kind).toBe('input-textarea');
     expect(detected.element).toBe(searchBox);
   });
+
+  it('excludes password inputs so spoken passwords are never streamed to the cloud API', () => {
+    const pwd = document.createElement('input');
+    pwd.type = 'password';
+    document.body.appendChild(pwd);
+    pwd.focus();
+
+    const detected = detectActiveTarget(document);
+    expect(detected.kind).toBe('none');
+    expect(detected.element).toBeNull();
+  });
 });
 
 describe('GoogleDocsAdapter', () => {

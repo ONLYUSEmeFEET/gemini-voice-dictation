@@ -25,8 +25,7 @@ export interface HudPosition {
   y: number;
 }
 
-export interface ExtensionSettings {
-  apiKey: string;
+export interface ExtensionPrefs {
   mode: TranscriptionMode;
   languageCode: string; // Empty string '' means automatic language detection
   customVocabulary: string[]; // Up to 1,000 terms
@@ -38,10 +37,14 @@ export interface ExtensionSettings {
   pushToTalkKey: string; // Single KeyboardEvent.code or combo like 'Control+Space' ('' = disabled)
   soundCues: boolean; // Subtle Web Audio chime on start listening & finalize complete
   hudPosition: HudPosition | null;
+  onboardingDismissed: boolean;
 }
 
-export const DEFAULT_SETTINGS: ExtensionSettings = {
-  apiKey: '',
+export interface ExtensionSettings extends ExtensionPrefs {
+  apiKey: string;
+}
+
+export const DEFAULT_PREFS: ExtensionPrefs = {
   mode: 'SMART',
   languageCode: '',
   customVocabulary: [],
@@ -53,6 +56,12 @@ export const DEFAULT_SETTINGS: ExtensionSettings = {
   pushToTalkKey: '',
   soundCues: true,
   hudPosition: null,
+  onboardingDismissed: false,
+};
+
+export const DEFAULT_SETTINGS: ExtensionSettings = {
+  apiKey: '',
+  ...DEFAULT_PREFS,
 };
 
 export const MAX_CUSTOM_VOCABULARY = 1000;
@@ -150,7 +159,7 @@ export type ContentToSwMessage =
   | { type: 'HUD_TOGGLE_PAUSE' }
   | { type: 'HUD_STOP' }
   | { type: 'HUD_TOGGLE_MODE'; mode: TranscriptionMode }
-  | { type: 'HUD_POSITION_CHANGED'; position: HudPosition }
+  | { type: 'HUD_POSITION_CHANGED'; position: HudPosition | null }
   | { type: 'PTT_START' }
   | { type: 'PTT_STOP' }
   | { type: 'OPEN_OPTIONS'; query?: string };

@@ -1,3 +1,4 @@
+import { InputTextareaAdapter } from '../content/adapters/input-textarea-adapter';
 import { testGeminiApiKey } from '../offscreen/gemini-live-client';
 import {
   buildHotkeySpecFromKeyDown,
@@ -6,25 +7,53 @@ import {
   isUnsafeSingleTypingKey,
   parsePttHotkey,
 } from '../shared/ptt-hotkey';
-import { getSettings, normalizeCustomVocabulary, saveSettings } from '../shared/storage';
+import {
+  getSettings,
+  normalizeCustomVocabulary,
+  savePrefs,
+  saveSettings,
+} from '../shared/storage';
 import {
   COMMON_LANGUAGES,
   MAX_CUSTOM_VOCABULARY,
+  SessionSnapshot,
+  SwToUiBroadcastMessage,
   TranscriptionMode,
+  UiToSwMessage,
 } from '../shared/types';
 
 const setupCallout = document.getElementById('setupCallout') as HTMLDivElement;
+
+// Onboarding elements
+const onboardingCard = document.getElementById('onboardingCard') as HTMLElement;
+const dismissOnboardingBtn = document.getElementById('dismissOnboardingBtn') as HTMLButtonElement;
+const stepApiKey = document.getElementById('stepApiKey') as HTMLDivElement;
+const stepApiBadge = document.getElementById('stepApiBadge') as HTMLSpanElement;
+const stepMic = document.getElementById('stepMic') as HTMLDivElement;
+const stepMicBadge = document.getElementById('stepMicBadge') as HTMLSpanElement;
+const stepGrantMicBtn = document.getElementById('stepGrantMicBtn') as HTMLButtonElement;
+const stepPractice = document.getElementById('stepPractice') as HTMLDivElement;
+const stepPracticeBadge = document.getElementById('stepPracticeBadge') as HTMLSpanElement;
+const practiceTextarea = document.getElementById('practiceTextarea') as HTMLTextAreaElement;
+const practiceMeterFill = document.getElementById('practiceMeterFill') as HTMLDivElement;
+const practiceToggleBtn = document.getElementById('practiceToggleBtn') as HTMLButtonElement;
+const practiceClearBtn = document.getElementById('practiceClearBtn') as HTMLButtonElement;
+
+// API key elements
 const apiKeyInput = document.getElementById('apiKeyInput') as HTMLInputElement;
 const toggleKeyVisibility = document.getElementById('toggleKeyVisibility') as HTMLButtonElement;
+const saveKeyBtn = document.getElementById('saveKeyBtn') as HTMLButtonElement;
 const testKeyBtn = document.getElementById('testKeyBtn') as HTMLButtonElement;
 const testResultBanner = document.getElementById('testResultBanner') as HTMLDivElement;
 
+// Mic elements
 const micStatusBadge = document.getElementById('micStatusBadge') as HTMLSpanElement;
 const micSelect = document.getElementById('micSelect') as HTMLSelectElement;
 const grantMicBtn = document.getElementById('grantMicBtn') as HTMLButtonElement;
 const testMicBtn = document.getElementById('testMicBtn') as HTMLButtonElement;
 const micMeterFill = document.getElementById('micMeterFill') as HTMLDivElement;
 
+// Transcription elements
 const optModeSmart = document.getElementById('optModeSmart') as HTMLButtonElement;
 const optModeVerbatim = document.getElementById('optModeVerbatim') as HTMLButtonElement;
 const optLangSelect = document.getElementById('optLangSelect') as HTMLSelectElement;
@@ -33,6 +62,7 @@ const spokenFmtToggle = document.getElementById('spokenFmtToggle') as HTMLInputE
 const vocabTextarea = document.getElementById('vocabTextarea') as HTMLTextAreaElement;
 const vocabCount = document.getElementById('vocabCount') as HTMLSpanElement;
 
+// Behavior & Hotkey elements
 const inlineToggle = document.getElementById('inlineToggle') as HTMLInputElement;
 const soundCuesToggle = document.getElementById('soundCuesToggle') as HTMLInputElement;
 const vadSelect = document.getElementById('vadSelect') as HTMLSelectElement;
@@ -40,20 +70,33 @@ const idleSelect = document.getElementById('idleSelect') as HTMLSelectElement;
 const pttInput = document.getElementById('pttInput') as HTMLInputElement;
 const pttWarning = document.getElementById('pttWarning') as HTMLDivElement;
 const clearPttBtn = document.getElementById('clearPttBtn') as HTMLButtonElement;
+const resetHudBtn = document.getElementById('resetHudBtn') as HTMLButtonElement;
 const shortcutsBtn = document.getElementById('shortcutsBtn') as HTMLButtonElement;
-const saveBtn = document.getElementById('saveBtn') as HTMLButtonElement;
+const versionLabel = document.getElementById('versionLabel') as HTMLSpanElement;
 const toast = document.getElementById('toast') as HTMLDivElement;
+
+const practiceAdapter = new InputTextareaAdapter(practiceTextarea, true);
 
 let selectedMode: TranscriptionMode = 'SMART';
 let pttCode = '';
 let recordingPtt = false;
 let pendingModifierCode: string | null = null;
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
+let vocabDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+let hasApiKey = false;
+let micGranted = false;
+let practiceActive = false;
+let practiceCompleted = false;
 
 // Live mic test state
 let testStream: MediaStream | null = null;
 let testAudioCtx: AudioContext | null = null;
 let testRafId: number | null = null;
+
+function sendToSw<T = unknown>(msg: UiToSwMessage): Promise<T> {
+  return chrome.runtime.sendMessage(msg) as Promise<T>;
+}
 
 function showToast(text: string): void {
   toast.textContent = text;
@@ -61,7 +104,32 @@ function showToast(text: string): void {
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     toast.classList.remove('visible');
-  }, 2200);
+  }, 2000);
+}
+
+function updateOnboardingChecklist(): void {
+  stepApiKey.classList.toggle('done', hasApiKey);
+  stepApiBadge.className = hasApiKey ? 'badge ok' : 'badge warn';
+  stepApiBadge.textContent = hasApiKey ? 'Done' : 'Pending';
+
+  stepMic.classList.toggle('done', micGranted);
+  stepMicBadge.className = micGranted ? 'badge ok' : 'badge warn';
+  stepMicBadge.textContent = micGranted ? 'Allowed' : 'Pending';
+  stepGrantMicBtn.classList.toggle('hidden', micGranted);
+
+  stepPractice.classList.toggle('done', practiceCompleted);
+  if (practiceCompleted) {
+    stepPracticeBadge.className = 'badge ok';
+    stepPracticeBadge.textContent = 'Working!';
+  } else if (practiceActive) {
+    stepPracticeBadge.className = 'badge live';
+    stepPracticeBadge.textContent = 'Listening...';
+  } else {
+    stepPracticeBadge.className = 'badge';
+    stepPracticeBadge.textContent = 'Ready to test';
+  }
+
+  practiceToggleBtn.disabled = !hasApiKey || !micGranted;
 }
 
 function renderMode(mode: TranscriptionMode): void {
@@ -102,6 +170,26 @@ function updateVocabCounter(): void {
   vocabCount.className = terms.length >= MAX_CUSTOM_VOCABULARY ? 'badge warn' : 'badge';
 }
 
+function renderPttBinding(spec: string): void {
+  pttCode = spec;
+  pttInput.value = formatPttHotkey(spec);
+
+  const parsed = parsePttHotkey(spec);
+  if (parsed && parsed.modifiers.length === 0 && isUnsafeSingleTypingKey(parsed.code)) {
+    pttWarning.className = 'banner';
+    pttWarning.textContent =
+      `Warning: "${formatPttHotkey(spec)}" is a regular typing key. Prefer a combo (like Ctrl+Space) or a dedicated key (Right Ctrl, Right Alt, F9).`;
+  } else {
+    pttWarning.className = 'banner hidden';
+    pttWarning.textContent = '';
+  }
+}
+
+async function autoSavePrefs(updates: Parameters<typeof savePrefs>[0], label = 'Saved'): Promise<void> {
+  await savePrefs(updates);
+  showToast(label);
+}
+
 async function refreshMicrophones(selectedDeviceId: string): Promise<void> {
   let permState: PermissionState | 'unknown' = 'unknown';
   try {
@@ -111,6 +199,7 @@ async function refreshMicrophones(selectedDeviceId: string): Promise<void> {
     permState = 'unknown';
   }
 
+  micGranted = permState === 'granted';
   micStatusBadge.className = 'badge';
   if (permState === 'granted') {
     micStatusBadge.classList.add('ok');
@@ -145,6 +234,20 @@ async function refreshMicrophones(selectedDeviceId: string): Promise<void> {
     }
   } catch {
     // Ignore enumerateDevices errors prior to permission grant
+  }
+
+  updateOnboardingChecklist();
+}
+
+async function requestMicPermission(): Promise<void> {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    for (const track of stream.getTracks()) track.stop();
+    await refreshMicrophones(micSelect.value);
+    showToast('Microphone permission granted');
+  } catch (err) {
+    showToast(err instanceof Error ? err.message : 'Microphone permission denied');
+    await refreshMicrophones(micSelect.value);
   }
 }
 
@@ -206,52 +309,44 @@ async function toggleMicTest(): Promise<void> {
   }
 }
 
-function renderPttBinding(spec: string): void {
-  pttCode = spec;
-  pttInput.value = formatPttHotkey(spec);
+function renderPracticeState(snapshot: SessionSnapshot): void {
+  const running =
+    snapshot.status === 'listening' ||
+    snapshot.status === 'connecting' ||
+    snapshot.status === 'finalizing' ||
+    snapshot.status === 'reconnecting' ||
+    snapshot.status === 'paused';
 
-  const parsed = parsePttHotkey(spec);
-  if (parsed && parsed.modifiers.length === 0 && isUnsafeSingleTypingKey(parsed.code)) {
-    pttWarning.className = 'banner';
-    pttWarning.textContent =
-      `Warning: "${formatPttHotkey(spec)}" is a regular typing key. Prefer a combo (like Ctrl+Space) or a dedicated key (Right Ctrl, Right Alt, F9).`;
-  } else {
-    pttWarning.className = 'banner hidden';
-    pttWarning.textContent = '';
+  if (!running && practiceActive) {
+    practiceActive = false;
+    practiceMeterFill.style.width = '0%';
+    void sendToSw({ type: 'SIDEPANEL_FOCUS', focused: false });
   }
-}
 
-async function persistSettings(): Promise<void> {
-  const languageCode =
-    optLangSelect.value === '__custom__'
-      ? customLangInput.value.trim()
-      : optLangSelect.value;
-
-  await saveSettings({
-    apiKey: apiKeyInput.value.trim(),
-    mode: selectedMode,
-    languageCode,
-    customVocabulary: normalizeCustomVocabulary(vocabTextarea.value),
-    microphoneDeviceId: micSelect.value,
-    vadSilenceMs: Number(vadSelect.value),
-    idleAutoStopSec: Number(idleSelect.value),
-    preferInlineInsertion: inlineToggle.checked,
-    spokenFormattingInVerbatim: spokenFmtToggle.checked,
-    pushToTalkKey: pttCode,
-    soundCues: soundCuesToggle.checked,
-  });
-
-  showToast('Settings saved');
+  practiceToggleBtn.className = practiceActive ? 'btn btn-danger' : 'btn btn-primary';
+  practiceToggleBtn.textContent = practiceActive
+    ? 'Stop Practice Dictation'
+    : 'Start Practice Dictation';
+  updateOnboardingChecklist();
 }
 
 async function init(): Promise<void> {
   const settings = await getSettings();
 
+  try {
+    const manifest = chrome.runtime.getManifest();
+    versionLabel.textContent = `v${manifest.version}`;
+  } catch {
+    // Fallback to static label
+  }
+
   const params = new URLSearchParams(window.location.search);
+  const isWelcome = params.get('welcome') === '1';
   if (params.get('setup') === 'apikey' && !settings.apiKey) {
     setupCallout.classList.remove('hidden');
   }
 
+  hasApiKey = settings.apiKey.length > 0;
   apiKeyInput.value = settings.apiKey;
   renderMode(settings.mode);
   populateLanguages(settings.languageCode);
@@ -267,14 +362,98 @@ async function init(): Promise<void> {
   if (!idleSelect.value) idleSelect.value = '60';
 
   renderPttBinding(settings.pushToTalkKey);
-
   await refreshMicrophones(settings.microphoneDeviceId);
+
+  const shouldShowOnboarding =
+    isWelcome || (!settings.onboardingDismissed && (!hasApiKey || !micGranted));
+  onboardingCard.classList.toggle('hidden', !shouldShowOnboarding);
 }
 
+// Onboarding events
+dismissOnboardingBtn.addEventListener('click', () => {
+  onboardingCard.classList.add('hidden');
+  void savePrefs({ onboardingDismissed: true });
+});
+
+stepGrantMicBtn.addEventListener('click', () => {
+  void requestMicPermission();
+});
+
+practiceToggleBtn.addEventListener('click', async () => {
+  if (!practiceActive) {
+    practiceActive = true;
+    practiceTextarea.focus();
+    await sendToSw({ type: 'SIDEPANEL_FOCUS', focused: true });
+    const res = await sendToSw<{ snapshot: SessionSnapshot }>({ type: 'START_DICTATION' });
+    renderPracticeState(res.snapshot);
+  } else {
+    practiceActive = false;
+    await sendToSw({ type: 'STOP_DICTATION' });
+    await sendToSw({ type: 'SIDEPANEL_FOCUS', focused: false });
+    practiceMeterFill.style.width = '0%';
+    renderPracticeState({
+      status: 'idle',
+      mode: selectedMode,
+      languageCode: '',
+      errorMessage: null,
+      errorCode: null,
+    });
+  }
+});
+
+practiceClearBtn.addEventListener('click', () => {
+  practiceTextarea.value = '';
+  practiceAdapter.resetSession();
+  if (practiceActive) {
+    void sendToSw({ type: 'SIDEPANEL_CLEAR_SESSION' });
+  }
+});
+
+// Live transcript reception for the embedded Step 3 Practice Box
+chrome.runtime.onMessage.addListener((raw) => {
+  const msg = raw as SwToUiBroadcastMessage;
+  if (!practiceActive) return;
+
+  switch (msg.type) {
+    case 'SESSION_STATE_BROADCAST':
+      renderPracticeState(msg.snapshot);
+      break;
+    case 'SIDEPANEL_TRANSCRIPT_INTERIM':
+      practiceAdapter.applyInterim(msg.text, selectedMode);
+      break;
+    case 'SIDEPANEL_TRANSCRIPT_FINAL':
+      practiceAdapter.applyFinal(msg.text, msg.mode, spokenFmtToggle.checked);
+      if (msg.text.trim().length > 0 && !practiceCompleted) {
+        practiceCompleted = true;
+        updateOnboardingChecklist();
+        showToast('Dictation works! You are all set.');
+      }
+      break;
+    case 'SIDEPANEL_AUDIO_LEVEL': {
+      const pct = Math.min(100, Math.round(msg.rms * 360));
+      practiceMeterFill.style.width = `${pct}%`;
+      break;
+    }
+    case 'SIDEPANEL_SESSION_ROTATED':
+      practiceAdapter.resetSession();
+      break;
+  }
+});
+
+// API key events
 toggleKeyVisibility.addEventListener('click', () => {
   const hidden = apiKeyInput.type === 'password';
   apiKeyInput.type = hidden ? 'text' : 'password';
   toggleKeyVisibility.textContent = hidden ? 'Hide' : 'Show';
+});
+
+saveKeyBtn.addEventListener('click', async () => {
+  const key = apiKeyInput.value.trim();
+  await saveSettings({ apiKey: key });
+  hasApiKey = key.length > 0;
+  if (hasApiKey) setupCallout.classList.add('hidden');
+  updateOnboardingChecklist();
+  showToast('API key saved');
 });
 
 testKeyBtn.addEventListener('click', async () => {
@@ -293,38 +472,83 @@ testKeyBtn.addEventListener('click', async () => {
 
   if (result.ok) {
     await saveSettings({ apiKey: key });
+    hasApiKey = true;
     setupCallout.classList.add('hidden');
+    updateOnboardingChecklist();
     showToast('API key verified and saved');
   }
 });
 
-grantMicBtn.addEventListener('click', async () => {
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    for (const track of stream.getTracks()) track.stop();
-    await refreshMicrophones(micSelect.value);
-    showToast('Microphone permission granted');
-  } catch (err) {
-    showToast(err instanceof Error ? err.message : 'Microphone permission denied');
-    await refreshMicrophones(micSelect.value);
-  }
+// Microphone events
+grantMicBtn.addEventListener('click', () => {
+  void requestMicPermission();
 });
 
 testMicBtn.addEventListener('click', () => {
   void toggleMicTest();
 });
 
-optModeSmart.addEventListener('click', () => renderMode('SMART'));
-optModeVerbatim.addEventListener('click', () => renderMode('VERBATIM'));
+micSelect.addEventListener('change', () => {
+  void autoSavePrefs({ microphoneDeviceId: micSelect.value }, 'Microphone saved');
+});
+
+// Auto-saved transcription & behavior events
+optModeSmart.addEventListener('click', () => {
+  renderMode('SMART');
+  void autoSavePrefs({ mode: 'SMART' }, 'Mode: Smart');
+});
+
+optModeVerbatim.addEventListener('click', () => {
+  renderMode('VERBATIM');
+  void autoSavePrefs({ mode: 'VERBATIM' }, 'Mode: Verbatim');
+});
 
 optLangSelect.addEventListener('change', () => {
   const isCustom = optLangSelect.value === '__custom__';
   customLangInput.classList.toggle('hidden', !isCustom);
-  if (isCustom) customLangInput.focus();
+  if (isCustom) {
+    customLangInput.focus();
+  } else {
+    void autoSavePrefs({ languageCode: optLangSelect.value }, 'Language saved');
+  }
 });
 
-vocabTextarea.addEventListener('input', updateVocabCounter);
+customLangInput.addEventListener('change', () => {
+  void autoSavePrefs({ languageCode: customLangInput.value.trim() }, 'Language saved');
+});
 
+spokenFmtToggle.addEventListener('change', () => {
+  void autoSavePrefs({ spokenFormattingInVerbatim: spokenFmtToggle.checked });
+});
+
+vocabTextarea.addEventListener('input', () => {
+  updateVocabCounter();
+  if (vocabDebounceTimer) clearTimeout(vocabDebounceTimer);
+  vocabDebounceTimer = setTimeout(() => {
+    void autoSavePrefs(
+      { customVocabulary: normalizeCustomVocabulary(vocabTextarea.value) },
+      'Vocabulary saved'
+    );
+  }, 450);
+});
+
+inlineToggle.addEventListener('change', () => {
+  void autoSavePrefs({ preferInlineInsertion: inlineToggle.checked });
+});
+
+soundCuesToggle.addEventListener('change', () => {
+  void autoSavePrefs({ soundCues: soundCuesToggle.checked });
+});
+
+vadSelect.addEventListener('change', () => {
+  void autoSavePrefs({ vadSilenceMs: Number(vadSelect.value) });
+});
+
+idleSelect.addEventListener('change', () => {
+  void autoSavePrefs({ idleAutoStopSec: Number(idleSelect.value) });
+});
+
+// Push-to-Talk recorder (auto-saves on bind/clear)
 pttInput.addEventListener('focus', () => {
   recordingPtt = true;
   pendingModifierCode = null;
@@ -346,7 +570,6 @@ pttInput.addEventListener('keydown', (e) => {
     return;
   }
 
-  // If the user presses a modifier key, hold it briefly in case they press a second key for a combo
   if (isModifierCode(e.code)) {
     pendingModifierCode = e.code;
     pttInput.value = `${formatPttHotkey(e.code)} + ... (release to bind standalone)`;
@@ -357,6 +580,7 @@ pttInput.addEventListener('keydown', (e) => {
   const spec = buildHotkeySpecFromKeyDown(e);
   renderPttBinding(spec);
   pttInput.blur();
+  void autoSavePrefs({ pushToTalkKey: pttCode }, 'Push-to-Talk hotkey saved');
 });
 
 pttInput.addEventListener('keyup', (e) => {
@@ -367,21 +591,29 @@ pttInput.addEventListener('keyup', (e) => {
     pendingModifierCode = null;
     renderPttBinding(standalone);
     pttInput.blur();
+    void autoSavePrefs({ pushToTalkKey: pttCode }, 'Push-to-Talk hotkey saved');
   }
 });
 
 clearPttBtn.addEventListener('click', () => {
   renderPttBinding('');
+  void autoSavePrefs({ pushToTalkKey: '' }, 'Push-to-Talk disabled');
+});
+
+resetHudBtn.addEventListener('click', () => {
+  void autoSavePrefs({ hudPosition: null }, 'HUD position reset to bottom-center');
 });
 
 shortcutsBtn.addEventListener('click', () => {
   void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
 });
 
-saveBtn.addEventListener('click', () => {
-  void persistSettings();
+window.addEventListener('beforeunload', () => {
+  stopMicTest();
+  if (practiceActive) {
+    void sendToSw({ type: 'SIDEPANEL_FOCUS', focused: false });
+    void sendToSw({ type: 'STOP_DICTATION' });
+  }
 });
-
-window.addEventListener('beforeunload', stopMicTest);
 
 void init();

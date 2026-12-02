@@ -260,6 +260,34 @@ function createLiveClient(settings: ExtensionSettings, currentSessionId: number)
   );
 }
 
+function bindWorkletMessageHandler(boundSessionId: number): void {
+  if (!workletNode) return;
+  workletNode.port.onmessage = (event: MessageEvent<{ pcmBuffer: ArrayBuffer; rms: number }>) => {
+    if (boundSessionId !== sessionId || isPaused || isFinalizing || !liveClient) return;
+
+    const { pcmBuffer, rms } = event.data;
+    const now = performance.now();
+    if (now - lastAudioLevelSentAt >= 80) {
+      lastAudioLevelSentAt = now;
+      postToSw({ type: 'AUDIO_LEVEL', rms });
+    }
+
+    const base64Pcm = arrayBufferToBase64(pcmBuffer);
+    liveClient.sendAudioChunk(base64Pcm);
+
+    if (vad) {
+      const step = vad.processFrame(rms);
+      if (step.shouldSendAudioStreamEnd) {
+        liveClient.sendAudioStreamEnd();
+      }
+      if (step.idleTimedOut) {
+        postToSw({ type: 'IDLE_AUTO_STOP' });
+        void stopAll(true);
+      }
+    }
+  };
+}
+
 async function startCapture(settings: ExtensionSettings): Promise<void> {
   await stopAll(false);
   activeSettings = settings;
@@ -304,6 +332,9 @@ async function startCapture(settings: ExtensionSettings): Promise<void> {
   // 2. Setup AudioContext + AudioWorklet resampler
   try {
     audioContext = new AudioContext();
+    if (audioContext.state === 'suspended') {
+      await audioContext.resume();
+    }
     await audioContext.audioWorklet.addModule(chrome.runtime.getURL('pcm-worklet.js'));
 
     sourceNode = audioContext.createMediaStreamSource(mediaStream);
@@ -324,31 +355,7 @@ async function startCapture(settings: ExtensionSettings): Promise<void> {
     // 3. Connect Gemini Live Transcribe WebSocket
     liveClient = createLiveClient(settings, currentSessionId);
     liveClient.connect();
-
-    workletNode.port.onmessage = (event: MessageEvent<{ pcmBuffer: ArrayBuffer; rms: number }>) => {
-      if (currentSessionId !== sessionId || isPaused || !liveClient) return;
-
-      const { pcmBuffer, rms } = event.data;
-      const now = performance.now();
-      if (now - lastAudioLevelSentAt >= 80) {
-        lastAudioLevelSentAt = now;
-        postToSw({ type: 'AUDIO_LEVEL', rms });
-      }
-
-      const base64Pcm = arrayBufferToBase64(pcmBuffer);
-      liveClient.sendAudioChunk(base64Pcm);
-
-      if (vad) {
-        const step = vad.processFrame(rms);
-        if (step.shouldSendAudioStreamEnd) {
-          liveClient.sendAudioStreamEnd();
-        }
-        if (step.idleTimedOut) {
-          postToSw({ type: 'IDLE_AUTO_STOP' });
-          void stopAll(true);
-        }
-      }
-    };
+    bindWorkletMessageHandler(currentSessionId);
   } catch (err) {
     await stopAll(false);
     postToSw({
@@ -374,33 +381,7 @@ function handleRotateSession(settings: ExtensionSettings): void {
   liveClient.disconnect();
   liveClient = createLiveClient(settings, nextSessionId);
   liveClient.connect();
-
-  if (workletNode) {
-    workletNode.port.onmessage = (event: MessageEvent<{ pcmBuffer: ArrayBuffer; rms: number }>) => {
-      if (nextSessionId !== sessionId || isPaused || !liveClient) return;
-
-      const { pcmBuffer, rms } = event.data;
-      const now = performance.now();
-      if (now - lastAudioLevelSentAt >= 80) {
-        lastAudioLevelSentAt = now;
-        postToSw({ type: 'AUDIO_LEVEL', rms });
-      }
-
-      const base64Pcm = arrayBufferToBase64(pcmBuffer);
-      liveClient.sendAudioChunk(base64Pcm);
-
-      if (vad) {
-        const step = vad.processFrame(rms);
-        if (step.shouldSendAudioStreamEnd) {
-          liveClient.sendAudioStreamEnd();
-        }
-        if (step.idleTimedOut) {
-          postToSw({ type: 'IDLE_AUTO_STOP' });
-          void stopAll(true);
-        }
-      }
-    };
-  }
+  bindWorkletMessageHandler(nextSessionId);
 }
 
 function handleMessage(msg: SwToOffscreenMessage): void {
@@ -449,8 +430,13 @@ function connectPort(): void {
   });
   port.onDisconnect.addListener(() => {
     port = null;
-    // If the service worker briefly restarted while active, reconnect immediately
-    setTimeout(connectPort, 250);
+    // Only reconnect if an audio capture or finalization session is still active;
+    // otherwise close cleanly so an idle offscreen document never loops waking the SW.
+    if (mediaStream !== null || liveClient !== null || isFinalizing) {
+      setTimeout(connectPort, 250);
+    } else {
+      window.close();
+    }
   });
   postToSw({ type: 'OFFSCREEN_READY' });
 }

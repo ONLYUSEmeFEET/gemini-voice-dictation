@@ -3,17 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Gemini Voice Dictation – Settings</title>
+    <title>Voice Dictation for Gemini – Settings</title>
     <link rel="stylesheet" href="/src/ui/styles.css" />
   </head>
   <body class="options-page">
     <main class="options-container">
       <header class="options-header">
         <div class="brand">
-          <img src="/icons/icon-128.png" alt="Gemini Voice Dictation" style="width: 38px; height: 38px; border-radius: 10px;" />
+          <img src="/icons/icon-128.png" alt="Voice Dictation for Gemini" style="width: 38px; height: 38px; border-radius: 10px;" />
           <div>
-            <div class="brand-title" style="font-size: 19px;">Gemini Voice Dictation</div>
-            <div class="brand-sub">Real-time speech-to-text powered by gemini-3.5-transcribe-live</div>
+            <div class="brand-title" style="font-size: 19px;">Voice Dictation for Gemini</div>
+            <div class="brand-sub">Real-time speech-to-text across any text box and web document</div>
           </div>
         </div>
         <button id="shortcutsBtn" type="button" class="btn btn-secondary">Keyboard Shortcuts</button>
@@ -22,6 +22,77 @@
       <div id="setupCallout" class="banner hidden">
         <span>Enter your Gemini API key below and click <strong>Test Connection</strong> to start dictating.</span>
       </div>
+
+      <!-- Collapsible 3-Step Welcome & Quick Setup -->
+      <section id="onboardingCard" class="card onboarding-card hidden">
+        <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+          <div>
+            <h2 class="section-title" style="margin: 0;">Quick Setup (Under 1 Minute)</h2>
+            <span class="field-hint">Complete these three steps to start dictating anywhere in Chrome.</span>
+          </div>
+          <button id="dismissOnboardingBtn" type="button" class="btn btn-ghost" style="font-size: 12.5px;">
+            Dismiss
+          </button>
+        </div>
+
+        <div class="step-list">
+          <div id="stepApiKey" class="step-item">
+            <span class="step-num">1</span>
+            <div class="step-content">
+              <div class="row" style="justify-content: space-between;">
+                <strong>Add your Gemini API key</strong>
+                <span id="stepApiBadge" class="badge warn">Pending</span>
+              </div>
+              <span class="field-hint">
+                Create a free key in <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>, paste it below, and click <strong>Test Connection</strong>. Your key stays locally on your device.
+              </span>
+            </div>
+          </div>
+
+          <div id="stepMic" class="step-item">
+            <span class="step-num">2</span>
+            <div class="step-content">
+              <div class="row" style="justify-content: space-between;">
+                <strong>Allow one-time microphone access</strong>
+                <span id="stepMicBadge" class="badge warn">Pending</span>
+              </div>
+              <div class="row" style="justify-content: space-between;">
+                <span class="field-hint">Granted once to the extension so sites never prompt you individually.</span>
+                <button id="stepGrantMicBtn" type="button" class="btn btn-secondary" style="padding: 5px 10px; font-size: 12px;">
+                  Allow Mic
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="stepPractice" class="step-item">
+            <span class="step-num">3</span>
+            <div class="step-content">
+              <div class="row" style="justify-content: space-between;">
+                <strong>Try dictating right here</strong>
+                <span id="stepPracticeBadge" class="badge">Ready to test</span>
+              </div>
+              <textarea
+                id="practiceTextarea"
+                class="textarea"
+                style="min-height: 72px; font-family: inherit; font-size: 13.5px;"
+                placeholder="Click Start Practice Dictation below and say something like: &quot;Um, let's meet Tuesday, actually make that Wednesday at three.&quot;"
+              ></textarea>
+              <div class="meter-track" aria-label="Practice microphone level">
+                <div id="practiceMeterFill" class="meter-fill"></div>
+              </div>
+              <div class="row" style="justify-content: space-between;">
+                <button id="practiceToggleBtn" type="button" class="btn btn-primary" style="padding: 7px 14px; font-size: 12.5px;">
+                  Start Practice Dictation
+                </button>
+                <button id="practiceClearBtn" type="button" class="btn btn-ghost" style="font-size: 12px;">
+                  Clear
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <!-- 1. API Key -->
       <section class="card">
@@ -41,10 +112,11 @@
               placeholder="AIza..."
             />
             <button id="toggleKeyVisibility" type="button" class="btn btn-secondary">Show</button>
+            <button id="saveKeyBtn" type="button" class="btn btn-secondary">Save</button>
             <button id="testKeyBtn" type="button" class="btn btn-primary">Test Connection</button>
           </div>
           <span class="field-hint">
-            Stored locally in Chrome extension storage and used only inside the extension's isolated offscreen document – never exposed to web pages.
+            Stored locally in an isolated Chrome storage key used only by the extension's background &amp; offscreen contexts – never exposed to web pages or content scripts. For extra defense in depth, you can restrict your key in Google Cloud Console to the Generative Language API only.
           </span>
           <div id="testResultBanner" class="banner hidden"></div>
         </div>
@@ -79,7 +151,7 @@
           <div class="grid-2">
             <div class="field">
               <span class="field-label">Default Mode</span>
-              <div class="segmented">
+              <div class="segmented" role="group" aria-label="Default transcription mode">
                 <button id="optModeSmart" type="button" class="active">Smart</button>
                 <button id="optModeVerbatim" type="button">Verbatim</button>
               </div>
@@ -105,7 +177,7 @@
               <div class="field-hint">Convert spoken "new line" and "new paragraph" into line breaks in Verbatim mode.</div>
             </div>
             <label class="switch">
-              <input id="spokenFmtToggle" type="checkbox" />
+              <input id="spokenFmtToggle" type="checkbox" aria-label="Spoken formatting in Verbatim mode" />
               <span class="slider"></span>
             </label>
           </div>
@@ -121,7 +193,7 @@
               placeholder="Enter names, acronyms, or domain terms (one per line or comma-separated)&#10;e.g.&#10;Antigravity&#10;Kubernetes&#10;BigQuery"
             ></textarea>
             <span class="field-hint">
-              Passed natively via Gemini Live Transcribe <code>customVocabulary</code> (best accuracy with up to 100–1,000 domain terms).
+              Auto-saved as you type. Passed natively via Gemini Live Transcribe <code>customVocabulary</code> (best accuracy with up to 100–1,000 domain terms).
             </span>
           </div>
         </div>
@@ -139,7 +211,20 @@
               </div>
             </div>
             <label class="switch">
-              <input id="inlineToggle" type="checkbox" />
+              <input id="inlineToggle" type="checkbox" aria-label="Inline live insertion everywhere possible" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="switch-row">
+            <div>
+              <div class="field-label">Subtle audio cues</div>
+              <div class="field-hint">
+                Play a gentle chime when the microphone is live and when Push-to-Talk finishes finalizing text.
+              </div>
+            </div>
+            <label class="switch">
+              <input id="soundCuesToggle" type="checkbox" aria-label="Subtle audio cues" />
               <span class="slider"></span>
             </label>
           </div>
@@ -168,19 +253,6 @@
             </div>
           </div>
 
-          <div class="switch-row">
-            <div>
-              <div class="field-label">Subtle audio cues</div>
-              <div class="field-hint">
-                Play a gentle chime when the microphone is live and when Push-to-Talk finishes finalizing text.
-              </div>
-            </div>
-            <label class="switch">
-              <input id="soundCuesToggle" type="checkbox" />
-              <span class="slider"></span>
-            </label>
-          </div>
-
           <div class="field">
             <label class="field-label" for="pttInput">Optional Push-to-Talk Key (Hold to Dictate)</label>
             <div class="row">
@@ -198,17 +270,38 @@
               Supports dedicated single keys (<code>Right Ctrl</code>, <code>Right Alt</code>, <code>F9</code>) or combos (<code>Ctrl+Space</code>, <code>Alt+V</code>). Releasing the key waits briefly to finalize your last words cleanly.
             </span>
             <span class="field-hint">
-              <strong>Note on Chrome New Tabs:</strong> Chrome blocks extensions and in-page Push-to-Talk on <code>chrome://newtab</code>. On a New Tab, press <code>Alt+Shift+D</code> to open the Side Panel (where Push-to-Talk and Enter-to-search work), or open <code>https://www.google.com</code> (e.g. via Chrome's Home button, Startup page, or bookmark) for direct hands-free Push-to-Talk in Google Search.
+              <strong>Note on Chrome New Tabs:</strong> Chrome blocks extensions and in-page Push-to-Talk on <code>chrome://newtab</code>. On a New Tab, press your global shortcut to open the Side Panel (where Push-to-Talk and Enter-to-search work), or open <code>https://www.google.com</code> (e.g. via Chrome's Home button, Startup page, or bookmark) for direct hands-free Push-to-Talk in Google Search.
             </span>
+          </div>
+
+          <div class="switch-row" style="padding-top: 4px; border-top: 1px solid var(--border);">
+            <div>
+              <div class="field-label">Floating HUD Pill Position</div>
+              <div class="field-hint">Double-click the floating pill anytime to re-center, or reset here if moved off-screen.</div>
+            </div>
+            <button id="resetHudBtn" type="button" class="btn btn-secondary" style="flex-shrink: 0;">
+              Reset HUD Position
+            </button>
           </div>
         </div>
       </section>
 
-      <div class="row" style="justify-content: flex-end;">
-        <button id="saveBtn" type="button" class="btn btn-primary" style="min-width: 150px;">
-          Save Settings
-        </button>
-      </div>
+      <!-- 5. About & Privacy -->
+      <footer class="card" style="display: flex; flex-direction: column; gap: 8px;">
+        <div class="row" style="justify-content: space-between; flex-wrap: wrap;">
+          <div class="field-hint">
+            <strong style="color: var(--text-secondary);">Voice Dictation for Gemini</strong>
+            <span id="versionLabel">v1.0.0</span> – Model: <code>gemini-3.5-transcribe-live</code>
+          </div>
+          <div class="row" style="gap: 14px; font-size: 12.5px;">
+            <a href="https://github.com/ONLYUSEmeFEET/gemini-voice-dictation/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">Privacy Policy</a>
+            <a href="https://github.com/ONLYUSEmeFEET/gemini-voice-dictation/issues" target="_blank" rel="noreferrer">Report an Issue</a>
+          </div>
+        </div>
+        <span class="field-hint">
+          Independent open-source extension powered by the Gemini API – not affiliated with or endorsed by Google. Zero developer servers; all audio streams directly from your browser to Google's Gemini API using your own key.
+        </span>
+      </footer>
     </main>
 
     <div id="toast" class="toast" role="status" aria-live="polite">Saved</div>

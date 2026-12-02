@@ -1,12 +1,12 @@
 import type { TargetKind } from '../shared/types';
 
+// Intentionally excludes 'password' so spoken passwords are never streamed to the cloud API
 const TEXT_INPUT_TYPES = new Set([
   'text',
   'search',
   'url',
   'tel',
   'email',
-  'password',
   '',
 ]);
 

@@ -24,6 +24,7 @@ let currentStatus: SessionSnapshot['status'] = 'idle';
 let micPermissionState: PermissionState | 'unknown' = 'unknown';
 let activeTabWindowId: number | null = null;
 let activeTabIsRestricted = false;
+let activeShortcutLabel = '';
 
 function isInjectableUrl(url: string | undefined): boolean {
   if (!url) return false;
@@ -163,10 +164,11 @@ function renderSnapshot(snapshot: SessionSnapshot): void {
       break;
   }
 
+  const shortcutSuffix = activeShortcutLabel ? ` (${activeShortcutLabel})` : '';
   toggleBtn.className = isActive ? 'btn btn-danger popup-cta' : 'btn btn-primary popup-cta';
   toggleBtn.textContent = isActive
-    ? 'Stop Dictation (Alt+Shift+D)'
-    : 'Start Dictation (Alt+Shift+D)';
+    ? `Stop Dictation${shortcutSuffix}`
+    : `Start Dictation${shortcutSuffix}`;
 }
 
 async function checkMicPermission(): Promise<void> {
@@ -178,8 +180,18 @@ async function checkMicPermission(): Promise<void> {
   }
 }
 
+async function loadActiveShortcut(): Promise<void> {
+  try {
+    const commands = await chrome.commands.getAll();
+    const toggleCmd = commands.find((c) => c.name === 'toggle-dictation');
+    activeShortcutLabel = toggleCmd?.shortcut?.trim() ?? '';
+  } catch {
+    activeShortcutLabel = '';
+  }
+}
+
 async function init(): Promise<void> {
-  await checkMicPermission();
+  await Promise.all([checkMicPermission(), loadActiveShortcut()]);
   try {
     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
     const tab = tabs[0];

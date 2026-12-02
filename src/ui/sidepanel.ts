@@ -5,7 +5,7 @@ import {
   ParsedPttHotkey,
   parsePttHotkey,
 } from '../shared/ptt-hotkey';
-import { onSettingsChanged } from '../shared/storage';
+import { onPrefsChanged } from '../shared/storage';
 import {
   DEFAULT_SETTINGS,
   ExtensionSettings,
@@ -202,9 +202,9 @@ window.addEventListener('blur', () => {
   }
 });
 
-onSettingsChanged((s) => {
-  parsedPttHotkey = parsePttHotkey(s.pushToTalkKey);
-  spokenFormattingInVerbatim = s.spokenFormattingInVerbatim;
+onPrefsChanged((p) => {
+  parsedPttHotkey = parsePttHotkey(p.pushToTalkKey);
+  spokenFormattingInVerbatim = p.spokenFormattingInVerbatim;
 });
 
 dictationBox.addEventListener('focus', () => {

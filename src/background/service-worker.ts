@@ -222,9 +222,12 @@ async function ensureOffscreenReady(): Promise<chrome.runtime.Port> {
       creatingOffscreen = chrome.offscreen
         .createDocument({
           url: OFFSCREEN_URL,
-          reasons: [chrome.offscreen.Reason.USER_MEDIA],
+          reasons: [
+            chrome.offscreen.Reason.USER_MEDIA,
+            chrome.offscreen.Reason.AUDIO_PLAYBACK,
+          ],
           justification:
-            'Capture microphone audio and stream 16kHz PCM to Gemini 3.5 Live Transcribe.',
+            'Capture microphone audio, play subtle dictation chimes, and stream 16kHz PCM to the Gemini Live Transcribe API.',
         })
         .finally(() => {
           creatingOffscreen = null;
@@ -532,14 +535,23 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 });
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: CONTEXT_MENU_ID,
-      title: 'Toggle Gemini Voice Dictation',
+      title: 'Toggle Voice Dictation for Gemini',
       contexts: ['editable', 'page', 'selection'],
     });
   });
+
+  if (details.reason === 'install') {
+    void chrome.tabs.create({ url: chrome.runtime.getURL('options.html?welcome=1') });
+  }
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  // Clear any stale badge left from an unexpected browser shutdown
+  void chrome.action.setBadgeText({ text: '' });
 });
 
 function maybeOpenSidePanelForTab(tab: chrome.tabs.Tab | undefined): void {

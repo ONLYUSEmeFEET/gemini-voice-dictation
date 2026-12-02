@@ -3,16 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Gemini Voice Dictation</title>
+    <title>Voice Dictation for Gemini</title>
     <link rel="stylesheet" href="/src/ui/styles.css" />
   </head>
   <body style="padding: 16px; min-height: 100vh; display: flex; flex-direction: column;">
     <main style="display: flex; flex-direction: column; gap: 14px; flex: 1;">
       <header class="popup-header">
         <div class="brand">
-          <img src="/icons/icon-48.png" alt="Gemini Voice Dictation" />
+          <img src="/icons/icon-48.png" alt="Voice Dictation for Gemini" />
           <div>
-            <div class="brand-title">Gemini Dictation</div>
+            <div class="brand-title">Voice Dictation for Gemini</div>
             <div class="brand-sub">New Tab &amp; Scratchpad Panel</div>
           </div>
         </div>
@@ -61,7 +61,7 @@
       </div>
 
       <div class="card" style="padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;">
-        <div class="field-hint" style="margin: 0; color: #cbd5e1;">
+        <div class="field-hint" style="margin: 0; color: var(--text-secondary);">
           <strong>Why the Side Panel on New Tab?</strong> Chrome blocks extensions (and in-page Push-to-Talk) on <code>chrome://newtab</code>. Push-to-Talk works right inside this panel, or jump to <code>google.com</code> for direct in-page dictation.
         </div>
         <button id="openGoogleBtn" type="button" class="btn btn-secondary" style="width: 100%; padding: 7px 12px; font-size: 12.5px;">

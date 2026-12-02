@@ -4,10 +4,10 @@ import {
   ParsedPttHotkey,
   parsePttHotkey,
 } from '../shared/ptt-hotkey';
-import { getSettings, onSettingsChanged } from '../shared/storage';
+import { getPrefs, onPrefsChanged } from '../shared/storage';
 import {
   ContentToSwMessage,
-  DEFAULT_SETTINGS,
+  DEFAULT_PREFS,
   SessionSnapshot,
   SwToContentMessage,
   TranscriptionMode,
@@ -31,10 +31,11 @@ const isTopFrame = window === window.top;
 let sessionActive = false;
 let isActiveTargetFrame = isTopFrame;
 let currentMode: TranscriptionMode = 'SMART';
-let preferInlineInsertion = DEFAULT_SETTINGS.preferInlineInsertion;
-let spokenFormattingInVerbatim = DEFAULT_SETTINGS.spokenFormattingInVerbatim;
-let parsedPttHotkey: ParsedPttHotkey | null = parsePttHotkey(DEFAULT_SETTINGS.pushToTalkKey);
+let preferInlineInsertion = DEFAULT_PREFS.preferInlineInsertion;
+let spokenFormattingInVerbatim = DEFAULT_PREFS.spokenFormattingInVerbatim;
+let parsedPttHotkey: ParsedPttHotkey | null = parsePttHotkey(DEFAULT_PREFS.pushToTalkKey);
 let pttPressed = false;
+let prefsInitialized = false;
 
 let currentTargetId: string | null = null;
 let activeAdapter: EditorAdapter | null = null;
@@ -139,6 +140,7 @@ chrome.runtime.onMessage.addListener((raw, _sender, sendResponse) => {
 
   switch (msg.type) {
     case 'SESSION_STATE':
+      ensurePrefsLoaded();
       handleSessionState(msg);
       sendResponse({ ok: true });
       return false;
@@ -215,6 +217,7 @@ chrome.runtime.onMessage.addListener((raw, _sender, sendResponse) => {
 document.addEventListener(
   'focusin',
   () => {
+    ensurePrefsLoaded();
     const active = getDeepActiveElement(document);
     if (isTextInputElement(active) || isContentEditableElement(active)) {
       lastFocusedEditable = active;
@@ -225,21 +228,28 @@ document.addEventListener(
   true
 );
 
-// Optional in-page Push-to-Talk hotkey (single key or modifier combo configured in Options)
-function loadPttSetting(): void {
-  void getSettings()
-    .then((s) => {
-      parsedPttHotkey = parsePttHotkey(s.pushToTalkKey);
+// Load only non-sensitive preferences (never reads apiKey).
+// Subframes defer reading until first focus or session activation to avoid overhead on ad/tracking iframes.
+function ensurePrefsLoaded(): void {
+  if (prefsInitialized) return;
+  prefsInitialized = true;
+  void getPrefs()
+    .then((p) => {
+      parsedPttHotkey = parsePttHotkey(p.pushToTalkKey);
+      preferInlineInsertion = p.preferInlineInsertion;
+      spokenFormattingInVerbatim = p.spokenFormattingInVerbatim;
     })
     .catch(() => {});
+  onPrefsChanged((p) => {
+    parsedPttHotkey = parsePttHotkey(p.pushToTalkKey);
+    preferInlineInsertion = p.preferInlineInsertion;
+    spokenFormattingInVerbatim = p.spokenFormattingInVerbatim;
+  });
 }
 
-loadPttSetting();
-onSettingsChanged((s) => {
-  parsedPttHotkey = parsePttHotkey(s.pushToTalkKey);
-  preferInlineInsertion = s.preferInlineInsertion;
-  spokenFormattingInVerbatim = s.spokenFormattingInVerbatim;
-});
+if (isTopFrame) {
+  ensurePrefsLoaded();
+}
 
 window.addEventListener(
   'keydown',
