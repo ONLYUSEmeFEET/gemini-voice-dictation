@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Voice Dictation for Gemini – Support &amp; Overview</title>
+    <style>
+      :root {
+        --bg: #0b1120;
+        --surface: #111827;
+        --border: rgba(148, 163, 184, 0.2);
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --accent: #3b82f6;
+        --link: #60a5fa;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #f8fafc;
+          --surface: #ffffff;
+          --border: rgba(15, 23, 42, 0.12);
+          --text: #0f172a;
+          --muted: #475569;
+          --accent: #2563eb;
+          --link: #2563eb;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 40px 20px 64px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+        line-height: 1.65;
+      }
+      main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 22px 24px;
+      }
+      h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -0.02em; }
+      h2 { margin: 0 0 10px; font-size: 18px; }
+      p, li { color: var(--muted); }
+      strong { color: var(--text); }
+      a { color: var(--link); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      .btn {
+        display: inline-block;
+        background: var(--accent);
+        color: #ffffff;
+        padding: 10px 16px;
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .btn:hover { text-decoration: none; opacity: 0.92; }
+      .links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.9em;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header class="card">
+        <h1>Voice Dictation for Gemini</h1>
+        <p style="margin: 0;">
+          Real-time streaming voice dictation across any text box, Gmail, Notion, Slack, and Google Docs powered by Google's Gemini Live Transcribe API (Bring Your Own Key).
+        </p>
+        <div class="links">
+          <a class="btn" href="https://github.com/ONLYUSEmeFEET/gemini-voice-dictation/issues">Report an Issue / Get Support</a>
+          <a class="btn" style="background: transparent; color: var(--link); border: 1px solid var(--border);" href="./privacy.html">Privacy Policy</a>
+          <a class="btn" style="background: transparent; color: var(--link); border: 1px solid var(--border);" href="https://github.com/ONLYUSEmeFEET/gemini-voice-dictation">Source Code on GitHub</a>
+        </div>
+      </header>
+
+      <section class="card">
+        <h2>Quick Setup</h2>
+        <ol>
+          <li>Create a free Gemini API key in <a href="https://aistudio.google.com/apikey">Google AI Studio</a> and paste it in the extension's Settings page.</li>
+          <li>Click <strong>Test Connection</strong> to verify your key, then click <strong>Allow Mic</strong> once.</li>
+          <li>Focus any text box or Google Doc and press <code>Alt+Shift+D</code> (or your configured Push-to-Talk hotkey) to dictate live.</li>
+        </ol>
+      </section>
+
+      <section class="card">
+        <h2>Support &amp; Troubleshooting</h2>
+        <ul>
+          <li><strong>Chrome New Tab (<code>chrome://newtab</code>):</strong> Chrome blocks extensions from injecting directly into <code>chrome://</code> pages. Press <code>Alt+Shift+D</code> on a New Tab to open the Side Panel and press <code>Enter</code> to search Google, or open <code>https://www.google.com</code> for direct Push-to-Talk.</li>
+          <li><strong>No audio / microphone issues:</strong> Open Settings and click <strong>Test Mic</strong> to verify Chrome microphone access and input device selection.</li>
+          <li><strong>Bug reports &amp; feature requests:</strong> Open a ticket on <a href="https://github.com/ONLYUSEmeFEET/gemini-voice-dictation/issues">GitHub Issues</a>.</li>
+        </ul>
+      </section>
+
+      <footer class="card" style="font-size: 13px;">
+        <p style="margin: 0;">
+          <strong>Disclaimer:</strong> Voice Dictation for Gemini is an independent, open-source Chrome extension powered by the Gemini API – not affiliated with or endorsed by Google.
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>

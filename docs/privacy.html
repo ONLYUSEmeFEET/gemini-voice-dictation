@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy Policy – Voice Dictation for Gemini</title>
+    <style>
+      :root {
+        --bg: #0b1120;
+        --surface: #111827;
+        --border: rgba(148, 163, 184, 0.2);
+        --text: #f8fafc;
+        --muted: #94a3b8;
+        --link: #60a5fa;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #f8fafc;
+          --surface: #ffffff;
+          --border: rgba(15, 23, 42, 0.12);
+          --text: #0f172a;
+          --muted: #475569;
+          --link: #2563eb;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 40px 20px 64px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+        line-height: 1.68;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 28px 32px;
+      }
+      h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.02em; }
+      h2 { margin: 24px 0 8px; font-size: 17px; }
+      p, li { color: var(--muted); }
+      strong { color: var(--text); }
+      a { color: var(--link); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.9em;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Privacy Policy – Voice Dictation for Gemini</h1>
+      <p style="margin-top: 0;"><strong>Last updated:</strong> December 2, 2026</p>
+
+      <p>
+        <strong>Voice Dictation for Gemini</strong> is an independent, open-source Bring-Your-Own-Key (BYOK) Chrome extension. We take your privacy seriously and operate <strong>zero backend servers</strong>.
+      </p>
+
+      <h2>1. Data We Collect</h2>
+      <p>
+        <strong>None.</strong> The developer of Voice Dictation for Gemini does not collect, receive, store, analyze, or sell any personal data, microphone audio, transcriptions, browsing history, or API keys.
+      </p>
+
+      <h2>2. How Audio &amp; Text Are Processed</h2>
+      <ul>
+        <li><strong>Microphone Audio:</strong> Audio is captured only when you explicitly start dictation (via keyboard shortcut, Push-to-Talk hotkey, toolbar popup, context menu, or Side Panel). Audio is converted locally in Chrome to 16 kHz PCM and streamed <strong>directly from your browser</strong> to Google's Gemini API (<code>wss://generativelanguage.googleapis.com</code>) using your own Gemini API key.</li>
+        <li><strong>Transcriptions:</strong> Returned text is inserted directly into the web text box or document you have focused (or into the extension Side Panel / practice box). Transcriptions are not logged or stored by the extension after your dictation session ends.</li>
+        <li><strong>Local Field Context:</strong> To apply smart spacing and inline live edits cleanly, the content script inspects characters immediately around your caret locally in the browser. Existing page text is never transmitted off your device.</li>
+        <li><strong>Password Fields Excluded:</strong> Password input fields (<code>&lt;input type="password"&gt;</code>) are intentionally excluded and never targeted by dictation.</li>
+        <li><strong>Third-Party Service:</strong> Because audio is sent directly to the Google Gemini API using your API key, Google's processing of that audio is governed by the <a href="https://ai.google.dev/gemini-api/terms">Gemini API Terms of Service</a> and <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</li>
+      </ul>
+
+      <h2>3. Local Storage</h2>
+      <p>Your settings and Gemini API key are stored locally inside your browser via Chrome's <code>chrome.storage.local</code> API:</p>
+      <ul>
+        <li><strong>API Key (<code>gemini_dictation_secrets_v1</code>):</strong> Stored separately from general preferences and read only by the extension's privileged background, offscreen, and options pages – never read by web-page content scripts or exposed to websites.</li>
+        <li><strong>Preferences (<code>gemini_dictation_prefs_v1</code>):</strong> Stores your transcription mode, language hint, custom vocabulary list, microphone choice, VAD pause timing, Push-to-Talk hotkey, and floating pill position locally on your device.</li>
+      </ul>
+      <p>You can delete all stored data at any time by clearing your API key in Settings or uninstalling the extension.</p>
+
+      <h2>4. Permissions</h2>
+      <ul>
+        <li><code>storage</code>: Save your local settings and API key.</li>
+        <li><code>offscreen</code>: Capture microphone audio, play optional subtle chimes, and maintain the live WebSocket stream across tabs without per-site microphone prompts.</li>
+        <li><code>contextMenus</code>: Provide a right-click menu shortcut to toggle dictation.</li>
+        <li><code>scripting</code> and <code>https://*/*</code>, <code>http://*/*</code> host access: Inject the dictation adapter and floating status pill into web pages so you can dictate inline into any text field or document.</li>
+        <li><code>sidePanel</code>: Provide a live dictation and Google Search scratchpad on restricted Chrome pages (such as <code>chrome://newtab</code>).</li>
+      </ul>
+
+      <h2>5. Contact</h2>
+      <p>
+        If you have privacy questions or security reports, please open an issue on the public repository:
+        <a href="https://github.com/ONLYUSEmeFEET/gemini-voice-dictation/issues">github.com/ONLYUSEmeFEET/gemini-voice-dictation/issues</a>.
+      </p>
+      <p style="margin-bottom: 0; font-size: 13px;">
+        <a href="./index.html">&larr; Back to Support &amp; Overview</a>
+      </p>
+    </main>
+  </body>
+</html>

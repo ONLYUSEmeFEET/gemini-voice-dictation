@@ -12,9 +12,9 @@ Use the copy below when submitting **Voice Dictation for Gemini** in the [Chrome
 - **Category:** `Productivity`
 - **Language:** `English`
 - **Privacy Policy URL:**
-  `https://github.com/ONLYUSEmeFEET/gemini-voice-dictation/blob/main/PRIVACY.md`
+  `https://onlyusemefeet.github.io/gemini-voice-dictation/privacy.html`
 - **Homepage / Support URL:**
-  `https://github.com/ONLYUSEmeFEET/gemini-voice-dictation`
+  `https://onlyusemefeet.github.io/gemini-voice-dictation/`
 
 ### Full Store Description
 
@@ -68,7 +68,11 @@ Voice Dictation for Gemini provides real-time voice-to-text dictation into any w
 
 ## 4. Data Usage Disclosures (Privacy Practices Tab)
 
-- **Audio / Voice data:** Check **Yes** (only when user activates dictation; audio is streamed directly to Google's Gemini API using the user's own API key; never collected by the developer).
+- **Checked categories:**
+  - `Personal communications` (spoken microphone audio for dictated messages/emails is streamed directly to Google's Gemini API for transcription)
+  - `Website content` (content script locally reads characters around the caret inside focused text inputs for spacing and inline live edits – never transmitted off-device)
+  - `Authentication information` (stores the user's Gemini API key locally in `chrome.storage.local` and sends it to Google's Gemini API to authenticate WebSocket requests)
+- **Unchecked categories:** Personally identifiable information, Health information, Financial and payment information, Location, Web history, User activity.
 - **Certifications (all 3 checkboxes):**
   - I do not sell or transfer user data to third parties, outside of the approved use cases. (Checked)
   - I do not use or transfer user data for purposes that are unrelated to the item's single purpose. (Checked)
