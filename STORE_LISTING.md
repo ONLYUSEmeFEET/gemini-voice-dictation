@@ -80,9 +80,9 @@ Voice Dictation for Gemini provides real-time voice-to-text dictation into any w
 
 - **Extension Icon:** `public/icons/icon-128.png` (128×128 PNG – generated)
 - **Small Promotional Tile:** `store-assets/promo-small-440x280.png` (440×280 PNG – generated via `npm.cmd run build:promo`)
-- **Screenshots (capture in Chrome at 1280×800 PNG):**
-  1. Inline live dictation in Gmail or GitHub with the floating Shadow DOM HUD pill visible.
-  2. Google Docs dictation showing the Floating Preview HUD drawer committing cleanly.
-  3. Chrome New Tab page with the Side Panel streaming a voice search query ready for Enter-to-Search Google.
-  4. Settings & 3-Step Quick Setup page (showing Custom Vocabulary, Push-to-Talk, and BYOK privacy).
+- **Screenshots (1280×800 PNG – generated via `npm.cmd run build:screenshots`):**
+  1. `store-assets/screenshot-1-inline-dictation.png` – Inline live dictation in web email with Smart Cleanup callout & floating Shadow DOM HUD pill.
+  2. `store-assets/screenshot-2-google-docs-preview.png` – Google Docs dictation showing the Floating Preview HUD drawer committing cleanly.
+  3. `store-assets/screenshot-3-newtab-sidepanel.png` – Chrome New Tab page with the Side Panel streaming a voice search query ready for Enter-to-Search Google.
+  4. `store-assets/screenshot-4-settings-onboarding.png` – 3-Step Quick Setup, Custom Vocabulary, Push-to-Talk, and BYOK privacy settings.
 - **Upload Archive:** Run `npm.cmd run zip` -> upload `release/voice-dictation-for-gemini-v1.0.0.zip`.

@@ -8,6 +8,7 @@
     "build": "node scripts/build.mjs",
     "build:icons": "node scripts/generate-icons.mjs",
     "build:promo": "node scripts/generate-promo.mjs",
+    "build:screenshots": "node scripts/generate-screenshots.mjs",
     "zip": "node scripts/package-zip.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
